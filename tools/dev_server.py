@@ -13,6 +13,7 @@ SKIP = {"Strict-Transport-Security"}  # localhost is plain http
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".webp": "image/webp", ".svg": "image/svg+xml", ".js": "text/javascript"}
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(ROOT), **k)
 

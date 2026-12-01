@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://images.unsplash.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Manrope:wght@400..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/site.css?v=43">
+  <link rel="stylesheet" href="assets/css/site.css?v=44">
   <!-- Intro gate (see assets/js/intro.js): skip if seen in this tab, started in any tab in the last 30 min, reduced motion, or a #hash deep link. -->
   <script>try{var a=+localStorage.getItem("rt-intro-at")||0,f=/[?&]intro=1/.test(location.search);if(!f&&(sessionStorage.getItem("rt-intro")||Date.now()-a<18e5||location.hash.length>1||matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("intro-skip")}catch(e){}</script>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" }, "integrity": { "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js": "sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ" } }</script>
@@ -91,6 +91,18 @@
         <span><svg class="icon"><use href="#i-target"/></svg></span>
       </div>
       <p>Most agencies report reach and likes. We report the numbers your sales team cares about: <span class="mark mark--draw">qualified enquiries, booked calls and sales.</span></p>
+    </div>
+  </section>
+
+  <!-- REAL RESULTS (assets/js/proof.js, data RT.proof in content.js) -->
+  <section class="sheet sheet--white" aria-labelledby="proofTitle">
+    <div class="wrap proof-band">
+      <div class="proof-band__head">
+        <h2 class="display h-md" id="proofTitle">Results you can check.</h2>
+        <p class="lede">Straight from SME Experts' own Meta, Google and website dashboards. Every number comes with its screenshot.</p>
+        <a class="btn btn--ghost" href="work#results">See the Screenshots <svg class="icon"><use href="#i-arrow"/></svg></a>
+      </div>
+      <ol class="proof-mini" data-proof="compact"></ol>
     </div>
   </section>
 
@@ -306,7 +318,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" integrity="sha384-B2WBjDzEjJpYvhmi2UyEn7rektqkf5suS6sNoyyrf0EBAwBHdkiXxIlU0V5Ru2ed" crossorigin="anonymous"></script>
 <script src="assets/js/intro.js?v=36"></script>
-<script src="assets/js/content.js?v=40"></script>
+<script src="assets/js/content.js?v=41"></script>
+<script src="assets/js/proof.js?v=1"></script>
 <script src="assets/js/world-dots.js?v=35"></script>
 <script src="assets/js/site.js?v=41"></script>
 <script type="module" src="assets/js/funnel.js?v=36"></script>

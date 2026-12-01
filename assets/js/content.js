@@ -137,3 +137,60 @@ window.RT.presence = {
   ],
 };
 
+
+/* Real results (work#results, and the short band on the home page). Every number is
+   read from a client dashboard screenshot in assets/img/proof/ (names and campaign
+   titles painted out). Only add numbers you can show a screenshot for.
+   `home: true` = also shown in the home page band. */
+window.RT.proof = {
+  client: "SME Experts",
+  site: "smeexperts.in",
+  about: "SME Experts helps Indian businesses with company registration, licences and government funding schemes. We run their Meta lead ads, search and AI-search visibility, and reels.",
+  items: [
+    {
+      value: "₹5.91", home: true,
+      label: "Lowest cost per lead", thumb: "thumb-meta",
+      text: "7,038 form leads from their top 8 Meta campaigns in 30 days, at ₹13.24 per lead on average.",
+      source: "Meta Ads Manager", period: "17 Oct – 15 Nov 2026",
+      shots: [{ src: "meta-ads-30-days", w: 1400, h: 559, alt: "Meta Ads Manager, last 30 days: top campaigns with 2,308, 1,124, 865, 697, 697, 479, 435 and 433 form leads at ₹5.91 to ₹24.38 per lead; ₹1,32,595.80 spent across 22 campaigns" }],
+    },
+    {
+      value: "3,524", home: true,
+      label: "Website enquiries", thumb: "thumb-enquiries",
+      text: "Enquiry forms filled in on smeexperts.in, from pop-up offers, the contact page and service pages.",
+      source: "Website form entries", period: "up to 25 Nov 2026",
+      shots: [{ src: "website-enquiries", w: 1400, h: 614, alt: "Website form submissions list showing 3,524 entries, the latest on 25 November 2026" }],
+    },
+    {
+      value: "115k+", home: true,
+      label: "Appearances in Google search", thumb: "thumb-gsc",
+      text: "Over 2,850 clicks from Google. In October their pages ranked 7.4 on average, which is page one.",
+      source: "Google Search Console", period: "24 Jun – 31 Oct 2026",
+      shots: [
+        { src: "gsc-jun-jul", w: 1400, h: 644, alt: "Search Console, late June to July 2026: 750 clicks, 35.5k impressions" },
+        { src: "gsc-aug-sep", w: 1400, h: 639, alt: "Search Console, August to September 2026: 1.45k clicks, 52.4k impressions, 2.8% click rate, average position 8.3" },
+        { src: "gsc-oct", w: 1400, h: 643, alt: "Search Console, October 2026: 657 clicks, 27.9k impressions, 2.4% click rate, average position 7.4" },
+      ],
+    },
+    {
+      value: "17.7k",
+      label: "Appearances in Google's AI answers", thumb: "thumb-gsc-ai",
+      text: "Their pages were shown inside Google's AI-generated answers. The CMEGP scheme page alone appeared 5,021 times.",
+      source: "Search Console, Generative AI report", period: "6 months to 24 Nov 2026",
+      shots: [
+        { src: "gsc-ai-impressions", w: 1400, h: 640, alt: "Search Console Generative AI features report, 6 months: 17.7k impressions" },
+        { src: "gsc-ai-top-pages", w: 1400, h: 648, alt: "Top pages in AI features: CMEGP page 5,021 impressions, home page 3,256, NAIFF 1,993, ROF registration 1,355" },
+      ],
+    },
+    {
+      value: "12k",
+      label: "Visitors in 90 days", thumb: "thumb-ga4",
+      text: "24% more than the 90 days before. Visits from Google search grew 38.5%, and people stayed 1 min 42 s on average.",
+      source: "Google Analytics", period: "27 Aug – 24 Nov 2026",
+      shots: [
+        { src: "ga4-90-days", w: 982, h: 702, alt: "Google Analytics, last 90 days: 12k active users up 24.0%, 62k events up 23.5%, average session 1 minute 42 seconds up 11.4%" },
+        { src: "ga4-countries-pages-channels", w: 1400, h: 640, alt: "Google Analytics, last 90 days: 11k users from India; organic search sessions 2.8k up 38.5%; direct 6.3k; paid social 4.2k" },
+      ],
+    },
+  ],
+};

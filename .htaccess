@@ -4,6 +4,7 @@
 # else (tools/, supabase/, docs/, .git, README.md ...) answers "404 not found".
 
 Options -Indexes
+AddType image/webp .webp
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
 
