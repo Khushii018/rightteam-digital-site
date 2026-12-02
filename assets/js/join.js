@@ -91,7 +91,15 @@
 
   /* ---------- validation ---------- */
   const isUrl = (v) => !v || /^https?:\/\/\S{3,}$/i.test(v);
-  const normHandle = (v) => v.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?].*$/, "").toLowerCase();
+  // "@Name", "instagram.com/name/?igsh=..", "https://www.instagram.com/stories/name/123" -> "name".
+  // A link to a post or reel has no handle in it, so it gives "" (and an error).
+  const isPostLink = (v) => /(?:instagram\.com|instagr\.am)\/(p|reels?|tv|explore)\//i.test(v);
+  const normHandle = (v) => {
+    let s = String(v || "").trim().replace(/\s+/g, "");
+    const m = s.match(/(?:instagram\.com|instagr\.am)\/(?:stories\/)?([^/?#]+)/i);
+    if (m) s = /^(p|reel|reels|tv|explore|accounts)$/i.test(m[1]) ? "" : m[1];
+    return s.replace(/^@+/, "").replace(/[/?#].*$/, "").toLowerCase();
+  };
   const phoneOk = (v) => /^\+?\d{7,15}$/.test(v.replace(/[\s()-]/g, ""));
   const setErr = (field, bad, msg) => {
     if (!field) return;
@@ -157,6 +165,7 @@
       const f = fieldOf(key), bad = !ok(form.elements);
       const otherMissing = bad && /langs|niches/.test(key) && $$("input[type=checkbox]:checked", f).length > 0;
       setErr(f, bad, key === "handle" && handleTaken ? "This handle is already registered. Email us to update your profile."
+        : bad && key === "handle" && isPostLink(form.elements.handle.value) ? "That's a link to a post. Paste your profile link, or type your handle."
         : otherMissing ? "Type what \u201cOther\u201d means."
         : bad && key === "date_of_birth" ? dobMsg(form.elements.date_of_birth.value)
         : bad && key === "[data-required=rates]" ? rateMsg() : null);
@@ -166,18 +175,42 @@
     return !first;
   };
 
-  /* ---------- handle availability (debounced, on blur) ---------- */
-  const handleOk = $("#handleOk");
+  /* ---------- handle: clean it up, check it's free, then find it on Instagram (on blur) ---------- */
+  const handleOk = $("#handleOk"), handleIg = $("#handleIg");
+  const igSay = (cls, html) => { handleIg.className = `join__ig ${cls}`; handleIg.innerHTML = html; handleIg.hidden = !html; };
+  const nfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, "") + "K" : String(n));
+  const escT = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let igSeq = 0, igPrefill = null; // the follower count we filled in, so a later handle can replace it
   form.handle.addEventListener("blur", async () => {
-    const h = normHandle(form.handle.value);
-    handleTaken = false; handleOk.hidden = true;
-    if (!READY || !/^[a-z0-9._]{1,30}$/.test(h)) return;
+    const raw = form.handle.value, h = normHandle(raw), seq = ++igSeq;
+    handleTaken = false; handleOk.hidden = true; igSay("", "");
+    if (!/^[a-z0-9._]{1,30}$/.test(h)) { if (raw.trim()) setErr(form.handle.closest(".field"), true, isPostLink(raw) ? "That's a link to a post. Paste your profile link, or type your handle." : null); return; }
+    if (raw.trim() !== "@" + h) form.handle.value = "@" + h; // show exactly what we'll use
+    setErr(form.handle.closest(".field"), false, null);
+    if (!READY) return;
     try {
       const r = await rpc("handle_available", { p_handle: h });
       handleTaken = r === false;
-      handleOk.hidden = handleTaken;
       setErr(form.handle.closest(".field"), handleTaken, handleTaken ? "This handle is already registered. Email us to update your profile." : null);
+      if (handleTaken) return;
     } catch { /* offline: the server re-checks on submit */ }
+    handleOk.hidden = false;
+    try {
+      const res = await fetch(`${API}/functions/v1/instagram`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "check", handle: h }) });
+      const j = await res.json().catch(() => null);
+      if (seq !== igSeq || !j) return;
+      if (j.status === "found") {
+        handleOk.hidden = true;
+        igSay("is-found", `<b>Found on Instagram:</b> ${escT(j.name || "@" + j.username)}${typeof j.followers === "number" ? `, ${nfmt(j.followers)} followers` : ""}. Is this you?`);
+        const f = form.elements.ig_followers;
+        if (f && typeof j.followers === "number" && (!f.value.trim() || f.value === igPrefill)) { f.value = igPrefill = String(j.followers); }
+      } else if (j.status === "not_found") {
+        handleOk.hidden = true;
+        const f = form.elements.ig_followers;
+        if (f && igPrefill !== null && f.value === igPrefill) { f.value = ""; igPrefill = null; }
+        igSay("is-warn", `We couldn't find <b>@${escT(h)}</b> as a Creator or Business account on Instagram. Check the spelling. If your account is personal, switch it to a free Creator account (Instagram settings, Account type and tools) so brands can see your numbers.`);
+      }
+    } catch { /* the check is a help, never a blocker */ }
   });
 
   /* ---------- images: downscale + re-encode (drops EXIF / GPS) ---------- */

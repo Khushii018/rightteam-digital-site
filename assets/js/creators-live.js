@@ -2,7 +2,9 @@
    Reads public_creators(), which returns public profile fields of approved / live
    creators only (no contact details, birth dates, gender, rates or notes).
    A handle that is in both lists shows the database version. If Supabase is slow
-   or down, the page carries on with the static list after 2.5 seconds. */
+   or down, the page carries on with the static list after 2.5 seconds.
+   Also reads public_ig_counts(): Instagram followers as Meta reports them (the
+   Instagram check, refreshed weekly), which replace the number the creator typed. */
 (() => {
   const RT = (window.RT = window.RT || {});
   const CFG = (RT.site && RT.site.onboarding) || (RT.onboarding) || {};
@@ -26,18 +28,26 @@
 
   const ctrl = "AbortController" in window ? new AbortController() : null;
   const timer = setTimeout(() => ctrl && ctrl.abort(), 2500);
-  RT.creatorsReady = fetch(`${API}/rest/v1/rpc/public_creators`, {
+  const call = (fn) => fetch(`${API}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
     body: "{}",
     signal: ctrl ? ctrl.signal : undefined,
-  })
-    .then((r) => (r.ok ? r.json() : []))
-    .then((rows) => {
-      if (!Array.isArray(rows) || !rows.length) return;
-      const live = rows.filter((c) => c && /^[a-z0-9._]{1,30}$/.test(c.handle) && c.name).map(toCard);
-      const seen = new Set(live.map((c) => c.handle));
-      RT.creators = live.concat((RT.creators || []).filter((c) => !seen.has(c.handle)));
+  }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+  RT.creatorsReady = Promise.all([call("public_creators"), call("public_ig_counts")])
+    .then(([rows, counts]) => {
+      if (Array.isArray(rows) && rows.length) {
+        const live = rows.filter((c) => c && /^[a-z0-9._]{1,30}$/.test(c.handle) && c.name).map(toCard);
+        const seen = new Set(live.map((c) => c.handle));
+        RT.creators = live.concat((RT.creators || []).filter((c) => !seen.has(c.handle)));
+      }
+      if (counts && typeof counts === "object") {
+        (RT.creators || []).forEach((c) => {
+          const n = counts[c.handle];
+          if (typeof n === "number" && n >= 0) { c.followers = n; c.igChecked = true; }
+        });
+      }
     })
     .catch(() => {})
     .finally(() => clearTimeout(timer));

@@ -988,6 +988,9 @@ body.has-tray .frame { padding-bottom: 96px; }
 .join__nav .btn--ink { margin-left: auto; }
 .join__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .join__ok { color: #1d7a3a; font-size: 0.85rem; font-weight: 600; }
+.join__ig { margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.45; }
+.join__ig.is-found { background: #eaf6ee; color: #155f2e; }
+.join__ig.is-warn { background: #fff6e0; color: #6b4a00; }
 .join__num { font-size: 0.85rem; color: var(--muted); min-height: 0; }
 .join__num:empty { display: none; }
 .join__drop { display: flex; align-items: center; gap: 14px; cursor: pointer; border: 1.5px dashed var(--line); border-radius: 18px; padding: 14px 16px; background: var(--sheet); font-weight: 600 !important; transition: border-color .2s; }

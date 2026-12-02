@@ -151,6 +151,7 @@ creator ─► /join ─► Supabase (Postgres + private uploads) ◄─ /admin 
 | `20261119100000_hardening.sql` | Abuse protection (see above) | ✅ |
 | `20261123000000_require_dob_rates.sql` | Website registrations must include a date of birth and at least one rate | ⏳ run it |
 | `20261127000000_publish_creators.sql` | Reviewer logins (`admins`), `admin_*` functions, public `creator-photos` bucket, `public_creators()` | ✅ 2026-11-27 |
+| `20261202000000_instagram_check.sql` | Instagram check: `ig_lookups`, `public_ig_counts()`, `admin_set_handle()` … (with the `instagram` Edge Function, see `docs/INSTAGRAM_CHECK.md`) | ⏳ run it |
 
 > ⚠️ Don't re-run an **older** file after a newer one. `form_parity.sql` holds an older registration function that would undo the hardening. To change a function, write a **new** migration with a later date.
 >
@@ -209,6 +210,7 @@ python -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read()
 ## Still to do
 
 - [ ] Run `20261123000000_require_dob_rates.sql`
+- [ ] Instagram check: Meta app + token, run `20261202000000_instagram_check.sql`, deploy the `instagram` function (`docs/INSTAGRAM_CHECK.md`)
 - [ ] Real contact email, Instagram, LinkedIn and office hours in `content.js`; the phone number is hidden for now
 - [ ] Real presence-map locations (replace the `confirm: true` entries)
 - [ ] Real case studies and results in `work`

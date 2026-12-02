@@ -6,6 +6,9 @@
      POST /rest/v1/rpc/admin_update_profile  corrections before publishing
      POST /rest/v1/rpc/admin_set_photo       after uploading the crop to creator-photos
      POST /storage/v1/object/sign/creator-uploads   short-lived links to the private uploads
+     POST /rest/v1/rpc/admin_ig_lookups      last Instagram check per handle
+     POST /rest/v1/rpc/admin_set_handle      correct a handle the creator typed wrong
+     POST /functions/v1/instagram            check handles on Instagram now (Meta API, reviewers only)
    The database checks that the login is in public.admins for every one of these; this
    page holds no extra power of its own. */
 (() => {
@@ -104,7 +107,7 @@
     { id: "rejected", label: "Rejected", st: ["rejected"] },
   ];
   const STATUS = { submitted: "New", in_review: "In review", needs_info: "Waiting for info", live: "On the site", approved: "On the site", paused: "Paused", rejected: "Rejected" };
-  let all = [], tab = "review", current = null;
+  let all = [], tab = "review", current = null, ig = {};
   try { tab = new URLSearchParams(location.hash.slice(1)).get("tab") || tab; } catch (e) {}
 
   async function start() {
@@ -116,6 +119,7 @@
   }
   async function load(keep) {
     all = (await rpc("admin_creators")) || [];
+    ig = (await rpc("admin_ig_lookups").catch(() => null)) || {};
     const rows = all.filter((c) => c.photo_path);
     await sign(rows.map((c) => c.photo_path)).catch(() => {});
     renderTabs();
@@ -133,9 +137,10 @@
     $("#tabs").innerHTML = TABS.map((t) => {
       const n = all.filter((c) => inTab(c, t.id)).length;
       return `<button type="button" class="rv-tab" data-tab="${t.id}" aria-pressed="${t.id === tab}">${esc(t.label)}<span class="rv-count">${n}</span></button>`;
-    }).join("") + `<button type="button" class="rv-btn rv-btn--ghost rv-refresh" id="refresh">Refresh</button>`;
+    }).join("") + `<button type="button" class="rv-btn rv-btn--ghost rv-refresh" id="refresh">Refresh</button><button type="button" class="rv-btn rv-btn--ghost" id="igAll">Check all on Instagram</button>`;
   }
   $("#tabs").addEventListener("click", (e) => {
+    if (e.target.closest("#igAll")) { checkAll(e.target.closest("#igAll")); return; }
     if (e.target.closest("#refresh")) { load(current && current.id).then(() => toast("Up to date")).catch((err) => toast(err.message, true)); return; }
     const b = e.target.closest("[data-tab]"); if (!b) return;
     tab = b.dataset.tab; history.replaceState(null, "", `#tab=${tab}`);
@@ -148,12 +153,13 @@
     const ini = (c.name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
     return src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">` : `<span class="${cls} rv-mono">${esc(ini)}</span>`;
   };
+  const igMark = (h) => (ig[h] ? (ig[h].status === "found" ? ` <span class="rv-ig rv-ig--ok" title="Found on Instagram">✓</span>` : ` <span class="rv-ig rv-ig--bad" title="Not found on Instagram">!</span>`) : "");
   function renderList() {
     const rows = visible();
     $("#list").innerHTML = rows.length ? rows.map((c) => `
       <button type="button" class="rv-row" data-id="${c.id}" aria-current="${current && current.id === c.id}">
         ${thumb(c, "rv-row__img")}
-        <span class="rv-row__txt"><b>${esc(c.name)}</b><small>@${esc(c.handle)} · ${esc(c.city)}</small></span>
+        <span class="rv-row__txt"><b>${esc(c.name)}</b><small>@${esc(c.handle)}${igMark(c.handle)} · ${esc(c.city)}</small></span>
         <span class="rv-row__n">${fmt(Math.max(c.ig_followers || 0, c.yt_subscribers || 0))}</span>
       </button>`).join("") : `<p class="rv-muted rv-pad">Nobody here.</p>`;
   }
@@ -168,6 +174,97 @@
   const list = (a) => (a && a.length ? a.map(esc).join(", ") : "—");
   const fact = (k, v) => `<div class="rv-fact"><dt>${esc(k)}</dt><dd>${v || "—"}</dd></div>`;
   const RATE = { reel: "Reel", story: "Story", post: "Post", collab: "Collab post", yt_short: "YouTube Short", yt_long: "YouTube video" };
+
+  /* ---------------- Instagram check (Meta API via the "instagram" Edge Function) ---------------- */
+  function igBox(c) {
+    const r = ig[c.handle];
+    const said = c.ig_followers || 0;
+    const off = r && r.status === "found" && said && r.followers != null && Math.abs(r.followers - said) / Math.max(r.followers, 1) > 0.25;
+    const msg = !r ? `<p class="rv-muted">Not checked on Instagram yet.</p>`
+      : r.status === "found" ? `<p class="rv-igbox rv-igbox--ok"><b>Found on Instagram:</b> ${esc(r.name || "@" + c.handle)}, ${esc(fmt(r.followers))} followers, ${esc(String(r.media_count ?? "?"))} posts. Checked ${esc(day(r.checked_at))}.${off ? ` <b>They said ${esc(fmt(said))}</b>, which is quite different.` : ""}</p>`
+      : `<p class="rv-igbox rv-igbox--bad"><b>Not found on Instagram</b> (checked ${esc(day(r.checked_at))}). Either the handle is wrong, or it's a personal account, which the check can't see. Open the profile to tell which, and correct the handle below if it's wrong.</p>`;
+    return `${msg}
+      <form class="rv-handle" id="handleForm">
+        <label>Handle <input name="handle" value="${esc(c.handle)}" autocapitalize="none" spellcheck="false" maxlength="200"></label>
+        <button class="rv-btn" type="submit">Save handle</button>
+        <button class="rv-btn rv-btn--ghost" type="button" id="igOne">Check on Instagram</button>
+      </form>`;
+  }
+  async function igRefresh(handles) {
+    const r = await fetch(`${API}/functions/v1/instagram`, { method: "POST", headers: await headers({ "Content-Type": "application/json" }), body: JSON.stringify({ action: "refresh", handles }) });
+    const d = await r.json().catch(() => null);
+    if (r.status === 503) throw new Error("The Instagram check isn't set up yet (Meta token missing). See docs/INSTAGRAM_CHECK.md.");
+    if (!r.ok) throw new Error((d && d.error) || `Instagram check failed (${r.status})`);
+    return d.results || [];
+  }
+  const igProblem = (res) => res.find((x) => x.status === "busy" || x.status === "config" || x.status === "meta");
+  const igProblemMsg = (p) => (p.status === "busy" ? "Meta's hourly limit is reached. Try again in an hour; the rest refresh by themselves."
+    : p.status === "config" ? "Meta rejected the token: it has expired or lacks permissions. Make a new one (docs/INSTAGRAM_CHECK.md)."
+    : "Meta returned an error. Try again later.");
+  const normH = (raw) => {
+    const m = String(raw || "").trim().match(/(?:instagram\.com|instagr\.am)\/(?:stories\/)?([^/?#]+)/i);
+    return (m ? m[1] : String(raw || "").trim()).replace(/^@+/, "").replace(/[/?#].*$/, "").toLowerCase();
+  };
+  async function checkAll(btn) {
+    const db = all.filter((c) => c.status !== "rejected").map((c) => c.handle);
+    const form = ((window.RT && RT.creators) || []).map((c) => c.handle).filter((h) => /^[a-z0-9._]{1,30}$/.test(h || ""));
+    const handles = [...new Set([...db, ...form])];
+    if (!confirm(`Check ${handles.length} handles on Instagram? (${db.length} registered here, ${form.length} from the Google Form list.) It takes a minute or two.`)) return;
+    btn.disabled = true;
+    const results = [];
+    try {
+      if (form.length) await rpc("admin_ig_watch", { p_handles: form });
+      for (let i = 0; i < handles.length; i += 25) {
+        btn.textContent = `Checking ${Math.min(i + 25, handles.length)} of ${handles.length}…`;
+        const res = await igRefresh(handles.slice(i, i + 25));
+        results.push(...res);
+        const p = igProblem(res); if (p) { toast(igProblemMsg(p), true); break; }
+      }
+    } catch (err) { if (err.message !== "signed-out") toast(err.message, true); }
+    btn.disabled = false; btn.textContent = "Check all on Instagram";
+    ig = (await rpc("admin_ig_lookups").catch(() => null)) || ig;
+    renderList();
+    if (results.length) renderReport(results, handles.length);
+  }
+  function renderReport(results, total) {
+    current = null;
+    const bad = results.filter((r) => r.status === "not_found" || r.status === "invalid");
+    const ok = results.filter((r) => r.status === "found").length;
+    const row = (r) => {
+      const c = all.find((x) => x.handle === r.handle);
+      const where = c ? `<button type="button" class="rv-btn rv-btn--ghost" data-open="${esc(c.id)}">Open ${esc(c.name)}</button>` : `<span class="rv-muted">Google Form list: fix it in creators-data.js</span>`;
+      return `<li><a href="https://www.instagram.com/${encodeURIComponent(r.handle)}/" target="_blank" rel="noopener noreferrer">@${esc(r.handle)}</a> ${where}</li>`;
+    };
+    $("#detail").innerHTML = `<section class="rv-box"><h2>Instagram check</h2>
+      <p>${ok} found, <b>${bad.length} not found</b>${results.length < total ? `, ${total - results.length} not checked yet` : ""}.</p>
+      <p class="rv-muted">"Not found" means the handle is wrong, or the account is personal (the check only sees Creator and Business accounts). Open each one to tell which.</p>
+      ${bad.length ? `<ul class="rv-iglist">${bad.map(row).join("")}</ul>` : ""}</section>`;
+  }
+  $("#detail").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) open(b.dataset.open); });
+  $("#detail").addEventListener("click", async (e) => {
+    const b = e.target.closest("#igOne"); if (!b || !current) return;
+    b.disabled = true; b.textContent = "Checking…";
+    try {
+      const res = await igRefresh([current.handle]);
+      const p = igProblem(res); if (p) throw new Error(igProblemMsg(p));
+      ig = (await rpc("admin_ig_lookups")) || ig;
+      const found = res[0] && res[0].status === "found";
+      toast(found ? "Found on Instagram." : "Not found on Instagram.", !found);
+      renderList(); open(current.id);
+    } catch (err) { if (err.message !== "signed-out") toast(err.message, true); b.disabled = false; b.textContent = "Check on Instagram"; }
+  });
+  $("#detail").addEventListener("submit", async (e) => {
+    if (e.target.id !== "handleForm" || !current) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const h = normH(e.target.handle.value);
+    if (h === current.handle) { toast("That's the same handle."); return; }
+    try {
+      await rpc("admin_set_handle", { p_id: current.id, p_handle: h });
+      toast(`Handle changed to @${h}. Checking it on Instagram…`);
+      await igRefresh([h]).catch(() => {});
+      await load(current.id);
+    } catch (err) { if (err.message !== "signed-out") toast(err.message, true); }
+  }, true);
 
   async function open(id) {
     const c = all.find((x) => x.id === id); if (!c) return;
@@ -195,7 +292,7 @@
 
       <section class="rv-box rv-verify">
         <h2>1. Check they're real</h2>
-        <p class="rv-muted">Follower counts are typed in by the creator. Open the profile and compare.</p>
+        ${igBox(c)}
         <div class="rv-links">
           <a class="rv-btn" href="https://www.instagram.com/${encodeURIComponent(c.handle)}/" target="_blank" rel="noopener noreferrer">Open Instagram @${esc(c.handle)}</a>
           ${safeUrl(c.yt_link) ? `<a class="rv-btn" href="${esc(c.yt_link)}" target="_blank" rel="noopener noreferrer">Open YouTube</a>` : ""}
@@ -204,6 +301,7 @@
         </div>
         <dl class="rv-facts">
           ${fact("Instagram followers (they said)", fmt(c.ig_followers))}
+          ${ig[c.handle] && ig[c.handle].status === "found" ? fact("Instagram followers (Instagram says)", fmt(ig[c.handle].followers)) : ""}
           ${fact("YouTube subscribers (they said)", c.yt_subscribers ? fmt(c.yt_subscribers) : "")}
           ${fact("Average views", esc(c.avg_views))}
           ${fact("Posts", esc(c.posts_consistently))}

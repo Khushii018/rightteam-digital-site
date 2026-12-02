@@ -126,3 +126,16 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .rv-crop__frame { width: 270px; height: 297px; }
   .rv-crop__frame::after { top: 9px; width: 270px; height: 270px; }
 }
+
+/* Instagram check */
+.rv-ig { font-weight: 700; }
+.rv-ig--ok { color: #1d7a3a; }
+.rv-ig--bad { color: #b3261e; }
+.rv-igbox { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 0.9rem; }
+.rv-igbox--ok { background: #eaf6ee; color: #155f2e; }
+.rv-igbox--bad { background: #fdecea; color: #8a1c14; }
+.rv-handle { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
+.rv-handle label { display: grid; gap: 4px; font-weight: 600; font-size: 0.85rem; }
+.rv-handle input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); min-width: 200px; }
+.rv-iglist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.rv-iglist li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }

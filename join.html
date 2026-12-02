@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Manrope:wght@400..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/site.css?v=44">
+  <link rel="stylesheet" href="assets/css/site.css?v=45">
 </head>
 <body data-page="join">
 <main id="main" class="frame">
@@ -42,7 +42,7 @@
           <h2 class="join-step__title" id="st1"><small>Step 1 of 4</small>About you</h2>
           <div class="field-row">
             <div class="field"><label for="j-name">Full name</label><input id="j-name" name="name" autocomplete="name" required maxlength="80"><span class="form-error">Enter your full name.</span></div>
-            <div class="field"><label for="j-handle">Instagram handle</label><span class="hint">e.g. @yourname</span><input id="j-handle" name="handle" required autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="31"><span class="form-error" data-msg="Enter your Instagram handle, e.g. @yourname.">Enter your Instagram handle, e.g. @yourname.</span><span class="join__ok" id="handleOk" hidden>Available ✓</span></div>
+            <div class="field"><label for="j-handle">Instagram handle</label><span class="hint">@handle or profile link</span><input id="j-handle" name="handle" required autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="200" inputmode="url"><span class="form-error" data-msg="Enter your Instagram handle, e.g. @yourname.">Enter your Instagram handle, e.g. @yourname.</span><span class="join__ok" id="handleOk" hidden>Available ✓</span><p class="join__ig" id="handleIg" role="status" hidden></p></div>
           </div>
           <div class="field-row">
             <div class="field"><label for="j-city">City</label><input id="j-city" name="city" autocomplete="address-level2" required maxlength="60"><span class="form-error">Enter your city.</span></div>
@@ -158,6 +158,6 @@
 <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" integrity="sha384-B2WBjDzEjJpYvhmi2UyEn7rektqkf5suS6sNoyyrf0EBAwBHdkiXxIlU0V5Ru2ed" crossorigin="anonymous"></script>
 <script src="assets/js/content.js?v=41"></script>
 <script src="assets/js/site.js?v=41"></script>
-<script src="assets/js/join.js?v=7"></script>
+<script src="assets/js/join.js?v=8"></script>
 </body>
 </html>
