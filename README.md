@@ -125,6 +125,8 @@ Two sources, merged in the browser:
 
 ## Creator onboarding (`/join`)
 
+> **Building the mobile app or changing the form?** Follow `docs/CREATOR_ONBOARDING_SPEC.md`: fields, rules, exact wording and API, the same on every platform. Why the form looks like this: `docs/CREATOR_FORM_RESEARCH.md`.
+
 ```
 creator ─► /join ─► Supabase (Postgres + private uploads) ◄─ /admin (review team, Supabase Auth)
                                        │

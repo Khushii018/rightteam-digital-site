@@ -988,19 +988,48 @@ body.has-tray .frame { padding-bottom: 96px; }
 .join__nav .btn--ink { margin-left: auto; }
 .join__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .join__ok { color: #1d7a3a; font-size: 0.85rem; font-weight: 600; }
-.join__ig { margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.45; }
+/* Instagram lookup result under the handle box */
+.join__ig { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; font-size: 0.88rem; line-height: 1.5; }
+.join__ig ul { margin: 6px 0; padding-left: 18px; }
+.join__ig.is-wait { background: var(--sheet); color: var(--muted); }
 .join__ig.is-found { background: #eaf6ee; color: #155f2e; }
-.join__ig.is-warn { background: #fff6e0; color: #6b4a00; }
+.join__ig.is-warn { background: #fff6e0; color: #5c3f00; }
+.join__ig-tick { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #1d7a3a; color: #fff; font-size: 0.75rem; font-weight: 700; margin-top: 1px; }
+.join__ig-sub { opacity: .8; font-size: 0.82rem; }
+.join__link { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+/* "works for Creator and Business accounts" note at the top of step 1 */
+.join__acct { padding: 14px 16px; border-radius: 16px; background: var(--sheet); border: 1px solid var(--line); font-size: 0.9rem; line-height: 1.5; }
+.join__acct p { margin: 0; }
+.join__acct details { margin-top: 8px; }
+.join__acct summary { cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.join__acct ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
+.join__handle { display: flex; gap: 8px; }
+.join__handle input { flex: 1; min-width: 0; }
+.join__handle .btn { flex: none; padding: 0 18px; min-height: 48px; }
+/* optional extras, folded away */
+.join__more { border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.join__more > summary { cursor: pointer; list-style: none; padding: 14px 16px; display: grid; gap: 2px; }
+.join__more > summary::-webkit-details-marker { display: none; }
+.join__more > summary::after { content: "+"; position: absolute; right: 16px; }
+.join__more { position: relative; }
+.join__more[open] > summary::after { content: "−"; }
+.join__more > summary span { font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+.join__more-body { display: grid; gap: 18px; padding: 4px 16px 18px; }
+.join__more--small { border: 0; background: none; margin-top: 8px; }
+.join__more--small > summary { padding: 6px 0; font-weight: 600; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
+.join__more--small > summary::after { content: none; }
+.join__check { display: flex; gap: 10px; align-items: center; font-size: 0.9rem; margin-top: -6px; }
+.join__check input { width: 18px; height: 18px; accent-color: var(--ink); }
 .join__num { font-size: 0.85rem; color: var(--muted); min-height: 0; }
 .join__num:empty { display: none; }
-.join__drop { display: flex; align-items: center; gap: 14px; cursor: pointer; border: 1.5px dashed var(--line); border-radius: 18px; padding: 14px 16px; background: var(--sheet); font-weight: 600 !important; transition: border-color .2s; }
+.join__drop, .field .join__drop { display: flex; align-items: center; gap: 14px; cursor: pointer; border: 1.5px dashed var(--line); border-radius: 18px; padding: 14px 16px; background: var(--sheet); font-weight: 600 !important; transition: border-color .2s; }
 .join__drop:hover, #j-photo:focus-visible + .join__drop, .join__drop:focus-within { border-color: var(--brand); }
 .join__drop img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
 .field.has-error .join__drop { border-color: #a12a1f; }
 .join__rates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .join__rates label { display: grid; gap: 6px; font-weight: 500; font-size: 0.85rem; color: var(--muted); }
 .join__consent { display: flex !important; gap: 12px; align-items: flex-start; font-weight: 500 !important; font-size: 0.9rem !important; line-height: 1.5; }
-.join__consent input { width: 20px !important; height: 20px; flex: none; margin-top: 2px; accent-color: var(--ink); }
+.join__consent input { width: 20px !important; height: 20px; flex: none; margin-top: 2px; accent-color: var(--ink); align-self: flex-start !important; }
 .join__consent a { text-decoration: underline; }
 .join__lock { margin: -6px 0 0; color: var(--muted); }
 .join__setup a { text-decoration: underline; }

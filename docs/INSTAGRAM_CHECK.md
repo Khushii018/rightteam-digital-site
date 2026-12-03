@@ -8,7 +8,7 @@ and to the review team.
 
 | Where | What happens |
 |---|---|
-| `/join` | Pasted profile links are cleaned (`instagram.com/Name/?igsh=…` becomes `@name`). A link to a post or reel is refused with a clear message. When the creator leaves the handle box, the page shows **"Found on Instagram: Name, 12K followers. Is this you?"** and fills in the follower count, or warns that no Creator/Business account has that handle. The warning never blocks the form. |
+| `/join` | Step 1 is now "Your Instagram". Pasted profile links are cleaned and post links refused. The handle is looked up (on leaving the box, on **Check**, or on Enter). Found: "Found you on Instagram" with name, followers and posts; followers and name are filled in and the followers box is hidden. Not found: explains it's a misspelt handle **or** a personal account, with free switch-to-Creator steps; the creator can still continue by typing followers. Full rules and copy: `CREATOR_ONBOARDING_SPEC.md`. |
 | `/admin`, each creator | **Found** (name, followers, posts, date checked) or **Not found**. Flags follower counts more than 25% away from what the creator typed. **Save handle** corrects a wrong handle (paste the profile link or type it) and re-checks it. Each change is noted in team notes. |
 | `/admin`, top bar | **Check all on Instagram** checks every registered creator plus the 61 Google Form creators, then lists the handles that weren't found. |
 | `/creators` | Follower counts come from Instagram (checked in the last 30 days) instead of what the creator typed. |

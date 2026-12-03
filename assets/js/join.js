@@ -18,7 +18,7 @@
   // option values are what the site shows, so publishing needs no mapping
   const OPT = {
     langs: ["Gujarati", "Hindi", "English", "Marathi", "Punjabi", "Sindhi", "Rajasthani", "Bengali", "Tamil", "Telugu", "Kannada", "Malayalam", "Urdu", "Other"],
-    platforms: ["Instagram", "YouTube", "Facebook", "Snapchat", "X", "LinkedIn", "Podcasts"],
+    platforms: ["YouTube", "Facebook", "Snapchat", "X", "LinkedIn", "Podcasts"], // Instagram is always added
     niches: ["Fashion & Beauty", "Lifestyle", "Food", "Travel", "Health & Fitness", "Tech", "Business", "Finance & Education", "Parenting", "Comedy", "Gaming", "City & Local", "Other"],
     roles: ["Influencer / content creator", "YouTube videos", "UGC", "Shoots & edits", "Podcasts", "AI content", "Blogging", "Aspiring creator"],
     collabs: ["Paid collabs", "Long-term partnerships", "Influencer campaigns", "Events", "UGC without posting", "Podcasts", "Barter", "Affiliate"],
@@ -27,7 +27,7 @@
     setup: ["Shoots on phone", "Own shoot & edit setup", "Needs production support"],
   };
   // which step each server-side validation hint belongs to
-  const HINT_STEP = { name: 1, handle: 1, city: 1, photo: 1, ig_followers: 2, email: 4, phone: 4, whatsapp: 4, date_of_birth: 4, rates: 4, consent: 4, insights: 4 };
+  const HINT_STEP = { name: 1, handle: 1, photo: 1, ig_followers: 1, city: 2, insights: 2, email: 3, phone: 3, whatsapp: 3, date_of_birth: 3, rates: 3, consent: 3 };
 
   /* ---------- build chip groups + selects ---------- */
   $$("[data-chips]", form).forEach((box) => {
@@ -109,30 +109,29 @@
     $$("input,textarea,select", field).forEach((x) => x.setAttribute("aria-invalid", bad));
   };
   let handleTaken = false, photoBlob = null, insightBlobs = [];
+  const visible = (el) => !el.closest("[hidden]");
   const checks = {
     1: () => [
-      ["name", (f) => f.name.value.trim().length >= 2],
       ["handle", (f) => /^[a-z0-9._]{1,30}$/.test(normHandle(f.handle.value)) && !handleTaken],
-      ["city", (f) => f.city.value.trim().length >= 2],
-      ["[data-required=langs]", (f) => $$("input[name=langs]:checked", form).length > 0 && (f.lang_other.hidden || f.lang_other.value.trim() !== "")],
+      // hidden once Instagram has told us the number
+      ["ig_followers", (f) => !visible(f.ig_followers) || (f.ig_followers.value.trim() !== "" && !isNaN(parseCount(f.ig_followers.value)))],
+      ["name", (f) => f.name.value.trim().length >= 2],
       ["[data-required=photo]", () => !!photoBlob],
     ],
     2: () => [
-      ["[data-required=platforms]", () => $$("input[name=platforms]:checked", form).length > 0],
-      ["ig_followers", (f) => f.ig_followers.value.trim() !== "" && !isNaN(parseCount(f.ig_followers.value))],
-      ["yt_subscribers", (f) => !isNaN(parseCount(f.yt_subscribers.value))],
+      ["city", (f) => f.city.value.trim().length >= 2],
+      ["[data-required=langs]", (f) => $$("input[name=langs]:checked", form).length > 0 && (f.lang_other.hidden || f.lang_other.value.trim() !== "")],
+      ["[data-required=niches]", (f) => $$("input[name=niches]:checked", form).length > 0 && (f.niche_other.hidden || f.niche_other.value.trim() !== "")],
+      ["best_post_1", (f) => ["best_post_1", "best_post_2", "best_post_3"].every((n) => isUrl(f[n].value.trim()))],
       ["yt_link", (f) => isUrl(f.yt_link.value.trim())],
+      ["yt_subscribers", (f) => !isNaN(parseCount(f.yt_subscribers.value))],
+      ["portfolio_link", (f) => isUrl(f.portfolio_link.value.trim())],
       ["other_link", (f) => isUrl(f.other_link.value.trim())],
     ],
     3: () => [
-      ["[data-required=niches]", (f) => $$("input[name=niches]:checked", form).length > 0 && (f.niche_other.hidden || f.niche_other.value.trim() !== "")],
-      ["best_post_1", (f) => ["best_post_1", "best_post_2", "best_post_3"].every((n) => isUrl(f[n].value.trim()))],
-      ["portfolio_link", (f) => isUrl(f.portfolio_link.value.trim())],
-    ],
-    4: () => [
-      ["email", (f) => /^[a-z0-9][^@\s]*@[^@\s]+\.[^@\s]+$/i.test(f.email.value.trim())],
       ["phone", (f) => phoneOk(f.phone.value)],
-      ["whatsapp", (f) => !f.whatsapp.value.trim() || phoneOk(f.whatsapp.value)],
+      ["email", (f) => /^[a-z0-9][^@\s]*@[^@\s]+\.[^@\s]+$/i.test(f.email.value.trim())],
+      ["whatsapp", (f) => !visible(f.whatsapp) || phoneOk(f.whatsapp.value)],
       ["date_of_birth", (f) => dobMsg(f.date_of_birth.value) === ""],
       ["[data-required=rates]", () => rateMsg() === ""],
       ["[data-required=consent]", (f) => f.consent.checked],
@@ -171,46 +170,72 @@
         : bad && key === "[data-required=rates]" ? rateMsg() : null);
       if (bad && !first) first = f;
     });
-    if (first) { const el = $("input:not([type=checkbox]):not(.sr-only),textarea,select,input", first) || first; el.focus(); }
+    if (first) {
+      const d = first.closest("details"); if (d) d.open = true;
+      const el = $("input:not([type=checkbox]):not(.sr-only),textarea,select,input", first) || first; el.focus();
+    }
     return !first;
   };
 
-  /* ---------- handle: clean it up, check it's free, then find it on Instagram (on blur) ---------- */
-  const handleOk = $("#handleOk"), handleIg = $("#handleIg");
+  /* ---------- handle: clean it up, check it's free, then look it up on Instagram ----------
+     Runs when the handle box loses focus, on "Check", and for a restored draft.
+     found      -> show the account, fill in name + followers, hide the followers box
+     not_found  -> explain: wrong spelling OR a personal account (the check only sees
+                   Creator / Business accounts); keep the followers box so they can carry on
+     anything else (not set up, offline, busy) -> say nothing; the form works as before */
+  const handleOk = $("#handleOk"), handleIg = $("#handleIg"), igField = $("#igFollowersField"), acct = $(".join__acct details");
   const igSay = (cls, html) => { handleIg.className = `join__ig ${cls}`; handleIg.innerHTML = html; handleIg.hidden = !html; };
   const nfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, "") + "K" : String(n));
   const escT = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  let igSeq = 0, igPrefill = null; // the follower count we filled in, so a later handle can replace it
-  form.handle.addEventListener("blur", async () => {
-    const raw = form.handle.value, h = normHandle(raw), seq = ++igSeq;
-    handleTaken = false; handleOk.hidden = true; igSay("", "");
-    if (!/^[a-z0-9._]{1,30}$/.test(h)) { if (raw.trim()) setErr(form.handle.closest(".field"), true, isPostLink(raw) ? "That's a link to a post. Paste your profile link, or type your handle." : null); return; }
+  let igSeq = 0, igPrefill = null, namePrefill = null; // what we filled in, so a later handle can replace it
+  const prefill = (el, val, prev) => (el && val && (!el.value.trim() || el.value === prev) ? ((el.value = val), val) : prev);
+  const unfill = (el, prev) => { if (el && prev !== null && el.value === prev) el.value = ""; return null; };
+  async function lookupHandle() {
+    const raw = form.handle.value, h = normHandle(raw), seq = ++igSeq, field = $("#handleField");
+    handleTaken = false; handleOk.hidden = true; igSay("", ""); igField.hidden = false;
+    if (!/^[a-z0-9._]{1,30}$/.test(h)) { if (raw.trim()) setErr(field, true, isPostLink(raw) ? "That's a link to a post. Paste your profile link, or type your handle." : null); return; }
     if (raw.trim() !== "@" + h) form.handle.value = "@" + h; // show exactly what we'll use
-    setErr(form.handle.closest(".field"), false, null);
+    setErr(field, false, null);
     if (!READY) return;
     try {
       const r = await rpc("handle_available", { p_handle: h });
+      if (seq !== igSeq) return;
       handleTaken = r === false;
-      setErr(form.handle.closest(".field"), handleTaken, handleTaken ? "This handle is already registered. Email us to update your profile." : null);
+      setErr(field, handleTaken, handleTaken ? "This handle is already registered. Email us to update your profile." : null);
       if (handleTaken) return;
     } catch { /* offline: the server re-checks on submit */ }
     handleOk.hidden = false;
+    igSay("is-wait", "Looking you up on Instagram…");
+    let j = null;
     try {
       const res = await fetch(`${API}/functions/v1/instagram`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "check", handle: h }) });
-      const j = await res.json().catch(() => null);
-      if (seq !== igSeq || !j) return;
-      if (j.status === "found") {
-        handleOk.hidden = true;
-        igSay("is-found", `<b>Found on Instagram:</b> ${escT(j.name || "@" + j.username)}${typeof j.followers === "number" ? `, ${nfmt(j.followers)} followers` : ""}. Is this you?`);
-        const f = form.elements.ig_followers;
-        if (f && typeof j.followers === "number" && (!f.value.trim() || f.value === igPrefill)) { f.value = igPrefill = String(j.followers); }
-      } else if (j.status === "not_found") {
-        handleOk.hidden = true;
-        const f = form.elements.ig_followers;
-        if (f && igPrefill !== null && f.value === igPrefill) { f.value = ""; igPrefill = null; }
-        igSay("is-warn", `We couldn't find <b>@${escT(h)}</b> as a Creator or Business account on Instagram. Check the spelling. If your account is personal, switch it to a free Creator account (Instagram settings, Account type and tools) so brands can see your numbers.`);
-      }
+      j = await res.json().catch(() => null);
     } catch { /* the check is a help, never a blocker */ }
+    if (seq !== igSeq) return;
+    if (j && j.status === "found") {
+      handleOk.hidden = true;
+      igSay("is-found", `<span class="join__ig-tick" aria-hidden="true">✓</span><div><b>Found you on Instagram</b><br>@${escT(j.username || h)}${j.name ? ` · ${escT(j.name)}` : ""}${typeof j.followers === "number" ? ` · ${nfmt(j.followers)} followers` : ""}${typeof j.media_count === "number" ? ` · ${j.media_count} posts` : ""}<br><span class="join__ig-sub">Not you? Change the handle above.</span></div>`);
+      if (typeof j.followers === "number") { igPrefill = prefill(form.elements.ig_followers, String(j.followers), igPrefill); igField.hidden = true; }
+      namePrefill = prefill(form.elements.name, j.name || "", namePrefill);
+      setErr(igField, false);
+    } else if (j && j.status === "not_found") {
+      handleOk.hidden = true;
+      igPrefill = unfill(form.elements.ig_followers, igPrefill);
+      namePrefill = unfill(form.elements.name, namePrefill);
+      igSay("is-warn", `<div><b>We couldn't find @${escT(h)} on Instagram.</b> That means one of two things:
+        <ul><li>the handle is <b>spelt differently</b> (check it against your Instagram profile), or</li>
+        <li>it's a <b>personal account</b>. We can only see Creator and Business accounts. <button type="button" class="join__link" data-show-switch>How to switch (free)</button></li></ul>
+        Fix it and press <b>Check</b>, or carry on and type your follower count below.</div>`);
+    } else {
+      igSay("", "");
+    }
+  }
+  form.handle.addEventListener("blur", lookupHandle);
+  $("#handleCheck").addEventListener("click", lookupHandle);
+  form.handle.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); lookupHandle(); } });
+  handleIg.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-show-switch]")) return;
+    acct.open = true; acct.scrollIntoView({ block: "nearest" }); $("summary", acct).focus();
   });
 
   /* ---------- images: downscale + re-encode (drops EXIF / GPS) ---------- */
@@ -268,6 +293,11 @@
     insCount.textContent = out.length ? `${out.length} screenshot${out.length > 1 ? "s" : ""} ready${insIn.files.length > 3 ? " (first 3 kept)" : ""}` : "";
   }));
 
+  /* ---------- WhatsApp: same number unless they say otherwise ---------- */
+  const waSame = $("#waSame"), waField = $("#waField");
+  const syncWa = () => { waField.hidden = waSame.checked; if (waSame.checked) form.elements.whatsapp.value = ""; };
+  waSame.addEventListener("change", syncWa);
+
   /* ---------- draft: survives a refresh or a dropped connection ---------- */
   // private answers are never kept on the device (shared phones, cyber cafés)
   const SKIP = new Set(["website", "consent", "email", "phone", "whatsapp", "date_of_birth", "gender", "anything_else",
@@ -295,6 +325,8 @@
   form.addEventListener("change", saveDraft);
   loadDraft();
   syncExtras();
+  syncWa();
+  if (form.handle.value.trim()) lookupHandle(); // a restored draft: show what Instagram says again
 
   /* ---------- API ---------- */
   const headers = (extra) => ({ apikey: KEY, Authorization: `Bearer ${KEY}`, ...extra });
@@ -317,7 +349,7 @@
     return {
       website: v("website"),
       handle: normHandle(v("handle")), name: v("name"), city: v("city"), state: v("state"),
-      langs: on("langs").map((x) => (x === "Other" ? v("lang_other") : x)).filter(Boolean), platforms: on("platforms"), niches: on("niches"), roles: on("roles"), collabs: on("collabs"),
+      langs: on("langs").map((x) => (x === "Other" ? v("lang_other") : x)).filter(Boolean), platforms: ["Instagram", ...on("platforms")], niches: on("niches"), roles: on("roles"), collabs: on("collabs"),
       ig_followers: parseCount(v("ig_followers")), yt_subscribers: parseCount(v("yt_subscribers")) || 0,
       yt_link: v("yt_link"), other_link: v("other_link"), avg_views: v("avg_views"), audience_in: v("audience_in"),
       posts_consistently: v("posts_consistently"), setup: v("setup"),
@@ -327,7 +359,7 @@
       worked_with_brands: v("worked_with_brands") === "" ? null : v("worked_with_brands") === "true",
       brands: v("worked_with_brands") === "false" ? "" : v("brands"), portfolio_link: v("portfolio_link"), bio: v("bio"),
       photo_path: photoPath, insights_paths: insights, yt_insights_paths: ytInsights,
-      email: v("email"), phone: v("phone"), whatsapp: v("whatsapp"), date_of_birth: v("date_of_birth"), gender: v("gender"),
+      email: v("email"), phone: v("phone"), whatsapp: waSame.checked ? "" : v("whatsapp"), date_of_birth: v("date_of_birth"), gender: v("gender"),
       rates, anything_else: v("anything_else"), consent: f.consent.checked, consent_version: CONSENT_VERSION,
     };
   };
