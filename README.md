@@ -155,6 +155,7 @@ creator ─► /join ─► Supabase (Postgres + private uploads) ◄─ /admin 
 | `20261127000000_publish_creators.sql` | Reviewer logins (`admins`), `admin_*` functions, public `creator-photos` bucket, `public_creators()` | ✅ 2026-11-27 |
 | `20261202000000_instagram_check.sql` | Instagram check: `ig_lookups`, `public_ig_counts()`, `admin_set_handle()` … (with the `instagram` Edge Function, see `docs/INSTAGRAM_CHECK.md`) | ⏳ run it |
 | `20261204000000_security_fixes.sql` | Two-step sign-in for reviewers (`is_admin()` needs the authenticator code), `stale_pending_uploads()` for the `cleanup-uploads` Edge Function ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes)) | ⏳ run it |
+| `20261205000000_observability.sql` | Feature flags (`feature_flags`, `client_config()`), event log (`events`, `log_events()`), quality score and **Form health** on `/admin` ([how](docs/ONBOARDING.md#feature-flags-logs-and-form-health)). Plan: `docs/PLATFORM_PLAN.md` | ⏳ run it |
 
 > ⚠️ Don't re-run an **older** file after a newer one. `creator_onboarding.sql` and `form_parity.sql` hold older registration functions that would undo the hardening; both now stop with "Stopped: … already live" if you try. `publish_creators.sql` leaves the two-step `is_admin()` alone. To change a function, write a **new** migration with a later date.
 >
@@ -217,6 +218,7 @@ python -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read()
 
 - [ ] Run `20261123000000_require_dob_rates.sql`
 - [ ] Instagram check: Meta app + token, run `20261202000000_instagram_check.sql`, deploy the `instagram` function (`docs/INSTAGRAM_CHECK.md`)
+- [ ] Phase 1 of `docs/PLATFORM_PLAN.md`: run `20261205000000_observability.sql` (after the security fixes)
 - [ ] Security fixes: run `20261204000000_security_fixes.sql`, deploy `cleanup-uploads` and schedule it ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes))
 - [ ] Real contact email, Instagram, LinkedIn and office hours in `content.js`; the phone number is hidden for now
 - [ ] Real presence-map locations (replace the `confirm: true` entries)

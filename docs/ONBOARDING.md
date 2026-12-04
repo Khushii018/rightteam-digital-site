@@ -75,6 +75,37 @@ The join form uploads photos before the registration is sent, so abandoned forms
    ```
    To stop it: `select cron.unschedule('cleanup-uploads');`
 
+## Feature flags, logs and form health
+
+Run `supabase/migrations/20261205000000_observability.sql` once (after `20261204000000_security_fixes.sql`). The website and the mobile app read the same flags and write to the same log. The plan behind it is in `docs/PLATFORM_PLAN.md`.
+
+**Switch something off without a deploy.** In the SQL Editor (or NocoDB), change a row in `feature_flags`. Clients pick it up on their next page load.
+
+| Flag | On means | Turn it off when |
+|---|---|---|
+| `join_open` | The join form accepts registrations | Spam wave, or the database is being changed. The form shows "paused" and keeps answers on the device |
+| `join_ig_lookup` | The form looks the handle up on Instagram | Meta is down or the token expired. The form asks for the follower count instead |
+| `client_events` | Browsers and the app send events | The log grows too fast |
+| `join_requires_login`, `join_ig_autofill` | Phase 2 and 3 features | Off until those phases ship |
+
+```sql
+update public.feature_flags set enabled = false, updated_at = now() where key = 'join_ig_lookup';
+-- show a new feature to 10 % of devices first, then raise it
+update public.feature_flags set enabled = true, rollout = 10 where key = 'join_ig_autofill';
+-- mobile: make app versions older than 1.4 update
+update public.app_versions set min_supported = '1.4', latest = '1.6', message = 'Please update the app', store_url = 'https://…' where platform = 'android';
+```
+
+**Form health.** On `/admin`, press **Form health**. For the last 14 days it shows:
+- four checks with targets (registrations that go through, visitors who finish, Instagram lookups that work, page errors) and an overall score that passes at 0.7
+- how many visitors reached each step, which fields people get wrong, Instagram lookup results and failed submits
+- the average quality score, and how often each quality band was approved
+- the latest errors
+
+Each creator also shows a **quality score** (0–100) with what's missing, from checks we can verify: found on Instagram (25), follower count matches Instagram (15), photo, bio, best posts, insight screenshots (10 each), niches, languages, city and state, links (5 each). If high scores aren't approved more often than low ones, change the weights in `_creator_quality()`.
+
+**What the log holds.** Step numbers, field names, outcomes, timings and error messages, plus a random ID per visit and per device. Never names, handles, emails, phone numbers or anything the creator typed: the database drops unknown property names and anything that looks like an email or a phone number. Rows are deleted after 90 days. Each network can write 600 events per 10 minutes.
+
 ## Daily use: rightteam.in/admin
 
 Sign in with the email and password from step 2, then the 6-digit code from your authenticator app. The session ends when the browser tab closes.

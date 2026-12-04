@@ -14,6 +14,10 @@
   const READY = !!(API && KEY);
   const DRAFT = "rt-join-draft-v1";
   const CONSENT_VERSION = "2026-11";
+  // flags + event log (assets/js/rt-core.js). Events carry step numbers, field names and outcomes, never answers.
+  const core = window.RTCore || { flags: Promise.resolve({}), log() {}, flush() {} };
+  const t0 = Date.now();
+  let stepT = t0, touched = false, finished = false;
 
   // option values are what the site shows, so publishing needs no mapping
   const OPT = {
@@ -80,6 +84,7 @@
       if (k === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
     });
     back.hidden = n === 1;
+    core.log("form.step.view", { step: n }); stepT = Date.now();
     next.firstChild.textContent = n === last ? "Submit registration " : "Continue ";
     if (focus) {
       const h = $(`.join-step[data-step="${n}"] .join-step__title`);
@@ -160,8 +165,10 @@
   const fieldOf = (key) => (key.startsWith("[") ? $(key, form) : form.elements[key].closest(".field"));
   const validate = (n) => {
     let first = null;
+    const badKeys = [];
     checks[n]().forEach(([key, ok]) => {
       const f = fieldOf(key), bad = !ok(form.elements);
+      if (bad) badKeys.push(key.replace(/^\[data-required=|\]$/g, ""));
       const otherMissing = bad && /langs|niches/.test(key) && $$("input[type=checkbox]:checked", f).length > 0;
       setErr(f, bad, key === "handle" && handleTaken ? "This handle is already registered. Email us to update your profile."
         : bad && key === "handle" && isPostLink(form.elements.handle.value) ? "That's a link to a post. Paste your profile link, or type your handle."
@@ -170,6 +177,7 @@
         : bad && key === "[data-required=rates]" ? rateMsg() : null);
       if (bad && !first) first = f;
     });
+    if (badKeys.length) core.log("form.step.invalid", { step: n, fields: badKeys });
     if (first) {
       const d = first.closest("details"); if (d) d.open = true;
       const el = $("input:not([type=checkbox]):not(.sr-only),textarea,select,input", first) || first; el.focus();
@@ -202,16 +210,19 @@
       if (seq !== igSeq) return;
       handleTaken = r === false;
       setErr(field, handleTaken, handleTaken ? "This handle is already registered. Email us to update your profile." : null);
-      if (handleTaken) return;
+      if (handleTaken) { core.log("ig.handle.taken"); return; }
     } catch { /* offline: the server re-checks on submit */ }
     handleOk.hidden = false;
+    if ((await core.flags).join_ig_lookup === false || seq !== igSeq) return; // switched off: the form works as before
     igSay("is-wait", "Looking you up on Instagram…");
     let j = null;
+    const igT = Date.now();
     try {
       const res = await fetch(`${API}/functions/v1/instagram`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "check", handle: h }) });
       j = await res.json().catch(() => null);
     } catch { /* the check is a help, never a blocker */ }
     if (seq !== igSeq) return;
+    core.log("ig.lookup.result", { status: (j && j.status) || "error", ms: Date.now() - igT });
     if (j && j.status === "found") {
       handleOk.hidden = true;
       igSay("is-found", `<span class="join__ig-tick" aria-hidden="true">✓</span><div><b>Found you on Instagram</b><br>@${escT(j.username || h)}${j.name ? ` · ${escT(j.name)}` : ""}${typeof j.followers === "number" ? ` · ${nfmt(j.followers)} followers` : ""}${typeof j.media_count === "number" ? ` · ${j.media_count} posts` : ""}<br><span class="join__ig-sub">Not you? Change the handle above.</span></div>`);
@@ -271,6 +282,7 @@
       photoLabel.textContent = "Change photo";
       setErr(field, false);
     } catch (e) {
+      core.log("upload.photo.reject", { kind: e.message });
       photoBlob = null; preview.hidden = true; photoLabel.textContent = "Choose a photo";
       setErr(field, true, e.message === "small" ? "That photo is too small. Use one at least 300 px wide."
         : e.message === "huge" ? "That file is too large. Choose a normal photo from your gallery."
@@ -323,6 +335,8 @@
   };
   form.addEventListener("input", saveDraft);
   form.addEventListener("change", saveDraft);
+  form.addEventListener("input", () => { touched = true; }, { once: true });
+  core.log("form.view", { restored: (() => { try { return !!localStorage.getItem(DRAFT); } catch { return false; } })() });
   loadDraft();
   syncExtras();
   syncWa();
@@ -339,7 +353,7 @@
   async function upload(blob) {
     const path = `pending/${crypto.randomUUID()}.jpg`;
     const r = await fetch(`${API}/storage/v1/object/creator-uploads/${path}`, { method: "POST", headers: headers({ "Content-Type": "image/jpeg", "x-upsert": "false" }), body: blob });
-    if (!r.ok) throw Object.assign(new Error("Upload failed"), { hint: "photo" });
+    if (!r.ok) throw Object.assign(new Error("Upload failed"), { hint: "photo", kind: `upload_${r.status}` });
     return path;
   }
   const payload = (photoPath, insights, ytInsights) => {
@@ -377,6 +391,19 @@
       : `Online registration opens soon. Fill in your details and we'll save them on this device until it's ready.`;
   }
 
+  /* ---------- kill switch: registrations paused (flag join_open) ---------- */
+  core.flags.then((f) => {
+    if (f.join_open !== false) return;
+    const box = $("#joinSetup");
+    box.hidden = false; box.classList.add("is-shown");
+    box.textContent = `New registrations are paused for a short while. Your answers are saved on this device; please come back later${email ? " or email us at " + email : ""}.`;
+    next.disabled = true;
+    core.log("form.closed.view");
+  });
+  addEventListener("pagehide", () => {
+    if (touched && !finished) { core.log("form.abandon", { step, ms: Date.now() - t0 }); core.flush(true); }
+  });
+
   /* ---------- submit / next ---------- */
   let busy = false;
   form.addEventListener("submit", async (e) => {
@@ -385,9 +412,10 @@
     clearStatus();
     if (pending.size) { busy = true; say("Getting your photos ready…"); await settle(); busy = false; clearStatus(); }
     if (!validate(step)) return;
-    if (step < last) { show(step + 1); return; }
+    if (step < last) { core.log("form.step.ok", { step, ms: Date.now() - stepT }); show(step + 1); return; }
     if (!READY) { say(`Registration isn't connected yet. Your answers are saved on this device. ${email ? "Or email us at " + email + "." : ""}`); return; }
     busy = true; next.disabled = true; say("Uploading your photo…");
+    core.log("form.submit.start", { count: insightBlobs.length + ytInsightBlobs.length });
     try {
       const photoPath = await upload(photoBlob);
       const insights = [];
@@ -397,11 +425,15 @@
       say("Saving your registration…");
       await rpc("submit_creator", { p: payload(photoPath, insights, ytInsights) });
       try { localStorage.removeItem(DRAFT); } catch { /* ignore */ }
+      finished = true;
+      core.log("form.submit.ok", { ms: Date.now() - t0 }); core.flush();
       form.hidden = true;
       const done = $("#joinDone"); done.hidden = false; done.focus();
       $$("#joinProgress li").forEach((li) => { li.classList.add("is-done"); li.removeAttribute("aria-current"); });
     } catch (err) {
       const s = HINT_STEP[err.hint];
+      core.log("form.submit.fail", { hint: err.hint || (navigator.onLine === false ? "offline" : "network"), kind: err.kind || "", step: s || step },
+        err.hint && err.hint !== "rate" && !err.kind ? "warn" : "error");
       if (s) {
         show(s);
         const field = err.hint === "insights" ? $("#j-ins").closest(".field") : fieldOf(["photo", "consent", "rates"].includes(err.hint) ? `[data-required=${err.hint}]` : err.hint);

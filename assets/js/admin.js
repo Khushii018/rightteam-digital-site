@@ -168,7 +168,7 @@
     { id: "rejected", label: "Rejected", st: ["rejected"] },
   ];
   const STATUS = { submitted: "New", in_review: "In review", needs_info: "Waiting for info", live: "On the site", approved: "On the site", paused: "Paused", rejected: "Rejected" };
-  let all = [], tab = "review", current = null, ig = {};
+  let all = [], tab = "review", current = null, ig = {}, quality = {};
   try { tab = new URLSearchParams(location.hash.slice(1)).get("tab") || tab; } catch (e) {}
 
   async function start() {
@@ -186,6 +186,8 @@
   async function load(keep) {
     all = (await rpc("admin_creators")) || [];
     ig = (await rpc("admin_ig_lookups").catch(() => null)) || {};
+    // older database without the quality score: carry on without it
+    quality = (await rpc("admin_quality", { p_ids: all.map((c) => c.id) }).catch(() => null)) || {};
     const rows = all.filter((c) => c.photo_path);
     await sign(rows.map((c) => c.photo_path)).catch(() => {});
     renderTabs();
@@ -203,10 +205,11 @@
     $("#tabs").innerHTML = TABS.map((t) => {
       const n = all.filter((c) => inTab(c, t.id)).length;
       return `<button type="button" class="rv-tab" data-tab="${t.id}" aria-pressed="${t.id === tab}">${esc(t.label)}<span class="rv-count">${n}</span></button>`;
-    }).join("") + `<button type="button" class="rv-btn rv-btn--ghost rv-refresh" id="refresh">Refresh</button><button type="button" class="rv-btn rv-btn--ghost" id="igAll">Check all on Instagram</button>`;
+    }).join("") + `<button type="button" class="rv-btn rv-btn--ghost rv-refresh" id="refresh">Refresh</button><button type="button" class="rv-btn rv-btn--ghost" id="igAll">Check all on Instagram</button><button type="button" class="rv-btn rv-btn--ghost" id="health">Form health</button>`;
   }
   $("#tabs").addEventListener("click", (e) => {
     if (e.target.closest("#igAll")) { checkAll(e.target.closest("#igAll")); return; }
+    if (e.target.closest("#health")) { renderHealth(); return; }
     if (e.target.closest("#refresh")) { load(current && current.id).then(() => toast("Up to date")).catch((err) => toast(err.message, true)); return; }
     const b = e.target.closest("[data-tab]"); if (!b) return;
     tab = b.dataset.tab; history.replaceState(null, "", `#tab=${tab}`);
@@ -332,6 +335,59 @@
     } catch (err) { if (err.message !== "signed-out") toast(err.message, true); }
   }, true);
 
+  /* ---------------- quality score + form health (migration 20261205000000_observability.sql) ---------------- */
+  const CHECK = { ig_found: "found on Instagram", followers_match: "follower count matches Instagram", photo: "photo", bio: "bio of 60+ characters",
+    best_posts: "2+ best posts", insights: "insight screenshots", niches: "1-3 niches", langs: "languages", location: "city and state", links: "a portfolio or YouTube link" };
+  const qualityLine = (c) => {
+    const q = quality[c.id]; if (!q) return "";
+    const miss = Object.keys(CHECK).filter((k) => q.checks && q.checks[k] === false).map((k) => CHECK[k]);
+    return `<p class="rv-quality"><b class="rv-q rv-q--${q.score >= 75 ? "hi" : q.score >= 50 ? "mid" : "lo"}">Quality ${esc(String(q.score))}/100</b>${miss.length ? ` <span class="rv-muted">Missing: ${esc(miss.join(", "))}.</span>` : ""}</p>`;
+  };
+  const pct = (v) => (v == null ? "—" : Math.round(v * 1000) / 10 + "%");
+  const EVAL = {
+    submit_success: ["Registrations that go through", pct, (t) => "at least " + pct(t)],
+    funnel_completion: ["Visitors who finish the form", pct, (t) => "at least " + pct(t)],
+    ig_lookup_health: ["Instagram lookups that work", pct, (t) => "at least " + pct(t)],
+    client_errors_per_100: ["Page errors per 100 visitors", String, (t) => "at most " + t],
+  };
+  async function renderHealth() {
+    current = null;
+    $$(".rv-row").forEach((r) => r.setAttribute("aria-current", "false"));
+    $("#detail").innerHTML = `<section class="rv-box"><h2>Form health</h2><p class="rv-muted">Loading…</p></section>`;
+    let h;
+    try { h = await rpc("admin_form_health", { p_days: 14 }); }
+    catch (err) {
+      if (err.message === "signed-out") return;
+      $("#detail").innerHTML = `<section class="rv-box"><h2>Form health</h2><p>Not set up yet: run <code>supabase/migrations/20261205000000_observability.sql</code> in the SQL Editor.</p></section>`;
+      return;
+    }
+    const ev = (h.evals || []).map((e) => {
+      const [label, val, thr] = EVAL[e.name] || [e.name, String, String];
+      const st = e.ok === true ? `<span class="rv-pass">Pass</span>` : e.ok === false ? `<span class="rv-fail">Fail</span>` : `<span class="rv-muted">Not enough data</span>`;
+      return `<tr><td>${esc(label)}</td><td>${esc(e.value == null ? "—" : val(e.value))}</td><td class="rv-muted">${esc(thr(e.threshold))}</td><td>${st}</td></tr>`;
+    }).join("");
+    const kv = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)}: <b>${esc(String(v))}</b>`).join(" · ") || "none";
+    const funnel = (h.funnel || []).map((f) => `Step ${esc(String(f.step))}: <b>${esc(String(f.sessions))}</b>`).join(" → ");
+    const fields = (h.field_errors || []).map((f) => `<li>${esc(f.field)} <b>${esc(String(f.count))}</b></li>`).join("");
+    const bands = (h.approval_by_quality || []).map((b) => `<li>Quality ${esc(b.band)}: ${esc(String(b.approved))} approved of ${esc(String(b.reviewed))} reviewed</li>`).join("");
+    const errs = (h.recent_errors || []).map((e) => `<li><span class="rv-muted">${esc(day(e.at))}</span> ${esc(e.name)} <code>${esc(JSON.stringify(e.props))}</code></li>`).join("");
+    const mins = h.median_ms_to_submit ? Math.round(h.median_ms_to_submit / 6000) / 10 + " min" : "—";
+    const score = h.eval_score == null ? "not enough data yet" : `${h.eval_score} ${h.eval_score >= 0.7 ? "(passing)" : "(below 0.7)"}`;
+    $("#detail").innerHTML = `
+      <section class="rv-box"><h2>Form health, last 14 days</h2>
+        <p>Score <b>${esc(score)}</b> · ${esc(String(h.sessions || 0))} visitors · ${esc(String(h.submitted || 0))} registrations · typical time to finish ${esc(mins)}</p>
+        <table class="rv-evals"><thead><tr><th>Check</th><th>Now</th><th>Target</th><th></th></tr></thead><tbody>${ev}</tbody></table>
+      </section>
+      <section class="rv-box"><h2>Where people stop</h2><p>${funnel || "No visits yet."}</p>
+        <h3>Fields people get wrong</h3>${fields ? `<ul class="rv-iglist">${fields}</ul>` : `<p class="rv-muted">None.</p>`}
+        <h3>Instagram lookups</h3><p>${kv(h.ig_lookups)}</p>
+        <h3>Failed submits</h3><p>${kv(h.submit_failures)}</p></section>
+      <section class="rv-box"><h2>Quality of registrations</h2>
+        <p>Average ${esc(String((h.quality && h.quality.average) ?? "—"))}/100 over ${esc(String((h.quality && h.quality.count) || 0))} registrations.</p>
+        ${bands ? `<ul class="rv-iglist">${bands}</ul><p class="rv-muted">Higher scores should be approved more often. If they aren't, change the score's weights.</p>` : `<p class="rv-muted">Nothing reviewed in this period yet.</p>`}</section>
+      <section class="rv-box"><h2>Recent errors</h2>${errs ? `<ul class="rv-iglist">${errs}</ul>` : `<p class="rv-muted">None.</p>`}</section>`;
+  }
+
   async function open(id) {
     const c = all.find((x) => x.id === id); if (!c) return;
     current = c;
@@ -358,6 +414,7 @@
 
       <section class="rv-box rv-verify">
         <h2>1. Check they're real</h2>
+        ${qualityLine(c)}
         ${igBox(c)}
         <div class="rv-links">
           <a class="rv-btn" href="https://www.instagram.com/${encodeURIComponent(c.handle)}/" target="_blank" rel="noopener noreferrer">Open Instagram @${esc(c.handle)}</a>
