@@ -27,10 +27,17 @@ create table if not exists public.admins (
 alter table public.admins enable row level security;
 revoke all on public.admins from anon, authenticated;
 
-create or replace function public.is_admin()
-returns boolean language sql stable security definer set search_path = '' as $$
-  select auth.uid() is not null and exists (select 1 from public.admins where user_id = auth.uid())
-$$;
+-- (20261204000000_security_fixes.sql later makes is_admin() require two-factor sign-in.
+--  Re-running this file must not undo that, so is_admin() is only created here if the
+--  two-factor version isn't there yet.)
+do $do$ begin
+  if to_regprocedure('public.admin_mfa_needed()') is null then
+    create or replace function public.is_admin()
+    returns boolean language sql stable security definer set search_path = '' as $f$
+      select auth.uid() is not null and exists (select 1 from public.admins where user_id = auth.uid())
+    $f$;
+  end if;
+end $do$;
 
 create or replace function public._require_admin()
 returns void language plpgsql stable security definer set search_path = '' as $$

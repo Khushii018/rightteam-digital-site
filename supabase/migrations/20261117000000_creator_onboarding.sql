@@ -10,6 +10,16 @@
 --   creator-uploads   private storage bucket; visitors may upload into pending/ only,
 --                     they can never list, read, overwrite or delete files.
 -- The ops team works in NocoDB (docs/ONBOARDING.md) with its own database role.
+--
+-- ALREADY APPLIED. Don't run this again on the live project: its submit_creator and upload
+-- policy are older, weaker versions. The guard below stops the file when the hardening
+-- migration is already live (a brand-new project runs it normally).
+
+do $$ begin
+  if to_regprocedure('public._upload_ok(text)') is not null then
+    raise exception 'Stopped: 20261119100000_hardening.sql is already live, and this older file would weaken submit_creator. Nothing was changed.';
+  end if;
+end $$;
 
 create extension if not exists pgcrypto;
 

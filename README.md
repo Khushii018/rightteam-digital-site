@@ -154,8 +154,9 @@ creator ─► /join ─► Supabase (Postgres + private uploads) ◄─ /admin 
 | `20261123000000_require_dob_rates.sql` | Website registrations must include a date of birth and at least one rate | ⏳ run it |
 | `20261127000000_publish_creators.sql` | Reviewer logins (`admins`), `admin_*` functions, public `creator-photos` bucket, `public_creators()` | ✅ 2026-11-27 |
 | `20261202000000_instagram_check.sql` | Instagram check: `ig_lookups`, `public_ig_counts()`, `admin_set_handle()` … (with the `instagram` Edge Function, see `docs/INSTAGRAM_CHECK.md`) | ⏳ run it |
+| `20261204000000_security_fixes.sql` | Two-step sign-in for reviewers (`is_admin()` needs the authenticator code), `stale_pending_uploads()` for the `cleanup-uploads` Edge Function ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes)) | ⏳ run it |
 
-> ⚠️ Don't re-run an **older** file after a newer one. `form_parity.sql` holds an older registration function that would undo the hardening. To change a function, write a **new** migration with a later date.
+> ⚠️ Don't re-run an **older** file after a newer one. `creator_onboarding.sql` and `form_parity.sql` hold older registration functions that would undo the hardening; both now stop with "Stopped: … already live" if you try. `publish_creators.sql` leaves the two-step `is_admin()` alone. To change a function, write a **new** migration with a later date.
 >
 > To test a migration before running it on the real project, use a local PostgreSQL with small stand-ins for Supabase's `auth` and `storage` schemas. This is how the Phase 2 migration was tested.
 
@@ -173,7 +174,9 @@ delete from public.creators where handle like 'rt_test_%';
 | **Headers** | `Content-Security-Policy`: scripts only from this site, the three pinned CDNs and two inline scripts allowed by hash; `frame-ancestors 'none'`. Also `Strict-Transport-Security` (1 year), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`. `/admin` is `no-store` with `X-Robots-Tag: noindex`. |
 | **Third-party code** | GSAP, ScrollTrigger and Lenis load with Subresource Integrity hashes. The Three.js import is pinned by an import-map integrity hash. A tampered CDN file won't run. |
 | **Data** | Row-level security with no public policies. Contact data only in `creator_private`. Every write goes through validated functions. Reviewer access is checked in the database. Photos are re-encoded to remove location data. |
-| **Accounts** | Supabase sign-ups are turned off; reviewers are added by hand. The review session lives only in the browser tab. |
+| **Accounts** | Supabase sign-ups are turned off; reviewers are added by hand and must use two-step sign-in (authenticator code), checked in the database. The review session lives only in the browser tab. |
+| **Uploads** | Write-once into `creator-uploads/pending/`, capped site-wide. Unused uploads are deleted after 24 hours by the `cleanup-uploads` Edge Function. |
+| **Local server** | `tools/dev_server.py` listens on this computer only and serves the same allowlist as `.htaccess`, so `supabase/seed/` (contact details) and `.git` can't be fetched over Wi-Fi. |
 
 **Inline script hashes:** after editing an inline `<script>` in `index.html`, recompute its hash and replace the old one in `.htaccess`:
 ```bash
@@ -203,6 +206,7 @@ python -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read()
 | A change doesn't show | Browser or CDN cache. Press **Ctrl+Shift+R**, check you bumped `?v=`, or purge the CDN in hPanel. |
 | Console says "Refused to load / execute … Content Security Policy" | A new outside script, image host or API isn't in the `.htaccess` policy, or an inline script changed without a new hash. |
 | `/admin` says "This account isn't on the review team" | That login's email isn't in `public.admins`. Run the insert in [docs/ONBOARDING.md](docs/ONBOARDING.md). |
+| A reviewer lost their authenticator phone | Authentication → Users → open them → delete the MFA factor. They set up a new one at next sign-in. |
 | An approved creator isn't on `/creators` | Check their status is **On the site** in `/admin`, then hard-refresh. |
 | `/join` says "Online registration opens soon" | `onboarding.supabaseUrl` or `supabaseAnonKey` in `content.js` is empty. |
 | Registration fails with "column … does not exist" | A migration wasn't applied. See the table above. |
@@ -213,6 +217,7 @@ python -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read()
 
 - [ ] Run `20261123000000_require_dob_rates.sql`
 - [ ] Instagram check: Meta app + token, run `20261202000000_instagram_check.sql`, deploy the `instagram` function (`docs/INSTAGRAM_CHECK.md`)
+- [ ] Security fixes: run `20261204000000_security_fixes.sql`, deploy `cleanup-uploads` and schedule it ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes))
 - [ ] Real contact email, Instagram, LinkedIn and office hours in `content.js`; the phone number is hidden for now
 - [ ] Real presence-map locations (replace the `confirm: true` entries)
 - [ ] Real case studies and results in `work`

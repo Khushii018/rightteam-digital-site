@@ -7,7 +7,7 @@
 // POST { action: "cron" }                  header x-cron-key = IG_CRON_SECRET. Refreshes 15 stale handles.
 //
 // Secrets (Supabase dashboard -> Edge Functions -> Secrets), never in the repo:
-//   META_ACCESS_TOKEN   token with instagram_basic + pages_show_list (+ pages_read_engagement)
+//   META_ACCESS_TOKEN   token with instagram_basic + instagram_manage_insights + pages_show_list + pages_read_engagement
 //   META_IG_USER_ID     the ID of OUR Instagram professional account (not the creators')
 //   META_GRAPH_VERSION  optional, e.g. v24.0
 //   IG_CRON_SECRET      optional, any long random string, for the scheduled refresh

@@ -37,8 +37,15 @@ tells creators how to switch to a free Creator account.
 4. Make a token that doesn't expire:
    1. In Meta Business Suite go to **Settings → Users → System users → Add**, role Admin.
    2. **Assign assets**: the app, the Facebook Page and the Instagram account.
-   3. Click **Generate token** with these permissions: `instagram_basic`, `pages_show_list`, `pages_read_engagement`, `business_management`.
+   3. Click **Generate token** with these permissions: `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `business_management`.
+      **Business Discovery needs `instagram_manage_insights`.** Without it, every lookup fails with `(#10) Application does not have permission for this action`, even for your own account. If it isn't offered, add it first under the app's **Use cases → Instagram (Facebook login) → Customise → + Add**.
    4. Copy the token. Don't paste it anywhere except Supabase (step 2).
+
+   **If the system-user token is stuck waiting for a second admin's approval** (Business Settings → Requests), use a Page token instead. It also never expires:
+   1. In the **Graph API Explorer**, pick the app, choose **Get User Access Token**, add the same 5 permissions, generate the token, and tick the business, Page and Instagram account.
+   2. In the **Access Token Debugger**, click **Extend Access Token**. This gives a 60-day user token.
+   3. Put the 60-day token in the Explorer and run `me/accounts?fields=name,access_token`. The Page's `access_token` is the token to use. The debugger should show **Expires: Never**.
+   4. This token stops working if that person changes their Facebook password or loses access to the Page. When the system-user request is approved, switch to the system-user token.
 5. Find your Instagram account's ID. In the **Graph API Explorer**, with that token, run
    `me/accounts?fields=name,instagram_business_account`.
    The `instagram_business_account.id` value (a long number) is `META_IG_USER_ID`.

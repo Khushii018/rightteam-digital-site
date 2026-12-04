@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Manrope:wght@400..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/admin.css?v=4">
+  <link rel="stylesheet" href="assets/css/admin.css?v=5">
 </head>
 <body>
 <header class="rv-top">
@@ -33,6 +33,22 @@
     </form>
   </section>
 
+  <!-- second step: code from an authenticator app (set up here the first time) -->
+  <section class="rv-login" id="mfa" hidden>
+    <form class="rv-card" id="mfaForm" novalidate>
+      <h1 id="mfaTitle">Enter your sign-in code</h1>
+      <p class="rv-muted" id="mfaText">Open your authenticator app and type the 6-digit code for Right Team.</p>
+      <div class="rv-mfa" id="mfaSetup" hidden>
+        <img id="mfaQr" alt="QR code to scan with your authenticator app" width="190" height="190">
+        <p class="rv-muted">Can't scan it? Type this key into the app instead:<br><code id="mfaSecret"></code></p>
+      </div>
+      <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+      <p class="rv-error" id="mfaError" role="alert"></p>
+      <button class="rv-btn rv-btn--primary" type="submit">Verify</button>
+      <button class="rv-btn rv-btn--ghost" type="button" id="mfaCancel">Sign out</button>
+    </form>
+  </section>
+
   <!-- signed in -->
   <section class="rv-shell" id="shell" hidden>
     <nav class="rv-tabs" id="tabs" aria-label="Creator status"></nav>
@@ -49,6 +65,6 @@
 
 <script src="assets/js/content.js?v=41"></script>
 <script src="assets/js/creators-data.js?v=38"></script>
-<script src="assets/js/admin.js?v=3"></script>
+<script src="assets/js/admin.js?v=4"></script>
 </body>
 </html>

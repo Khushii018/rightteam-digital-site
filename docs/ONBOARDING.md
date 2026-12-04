@@ -54,10 +54,30 @@ You need a free Supabase account. The free tier covers far more than 1,000 creat
    A login that isn't in `admins` can sign in but sees "This account isn't on the review team" and can't read anything.
 4. **Stop strangers making accounts.** Authentication → Sign In / Providers → turn off **Allow new users to sign up**.
 5. **Remove a reviewer** with `delete from public.admins where email = 'reviewer@example.com';`, and delete their user too.
+6. **Turn on two-step sign-in** by running `supabase/migrations/20261204000000_security_fixes.sql` (it also adds the upload cleanup below). From then on each reviewer also needs an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password …). The first time they sign in, `/admin` shows a QR code to scan; after that it asks for the 6-digit code at every sign-in.
+   - **Lost phone or new phone:** Authentication → Users → open the reviewer → delete their MFA factor. At their next sign-in they scan a new QR code.
+
+## Housekeeping: delete unused uploads (once, about 5 minutes)
+
+The join form uploads photos before the registration is sent, so abandoned forms (and abuse) leave unused files in `creator-uploads/pending/`. The Edge Function `cleanup-uploads` deletes those that are more than 24 hours old and not used by any creator. It never touches anything outside `pending/`.
+
+1. Run `20261204000000_security_fixes.sql` (step 6 above), if you haven't.
+2. Deploy the function: Edge Functions → Deploy a new function → Via Editor, name it **`cleanup-uploads`**, paste `supabase/functions/cleanup-uploads/index.ts`, deploy, then turn **Verify JWT off**. It checks the secret header itself.
+3. It uses the same `IG_CRON_SECRET` as the Instagram refresh (Edge Functions → Secrets). Add one if you haven't.
+4. Run it every night at 03:30 (India time) with `pg_cron` and `pg_net` (Database → Extensions):
+   ```sql
+   select cron.schedule('cleanup-uploads', '0 22 * * *', $$
+     select net.http_post(
+       url := 'https://yucjszatcjmobpyetqjg.supabase.co/functions/v1/cleanup-uploads',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-key', 'PUT-IG_CRON_SECRET-HERE'),
+       body := '{}'::jsonb)
+   $$);
+   ```
+   To stop it: `select cron.unschedule('cleanup-uploads');`
 
 ## Daily use: rightteam.in/admin
 
-Sign in with the email and password from step 2. The session ends when the browser tab closes.
+Sign in with the email and password from step 2, then the 6-digit code from your authenticator app. The session ends when the browser tab closes.
 
 The tabs are **To review**, **Waiting for info**, **On the site**, **Paused** and **Rejected**, with a count on each. The review queue shows the oldest registration first. For each creator:
 
@@ -81,11 +101,11 @@ Notes are saved with the date in **Team notes**. The private box (email, phone, 
 - `creators.html` loads the 61 creators from the old Google Form (`assets/js/creators-data.js`), then asks Supabase for `public_creators()`: the public fields of every `live` or `approved` creator, with no contact details, birth dates, gender, rates or notes. A handle in both lists shows the database version.
 - If Supabase doesn't answer within 2.5 seconds, the page shows the static list alone.
 - Cropped photos live in the public `creator-photos` bucket. The original uploads stay private in `creator-uploads`. Reviewers see them through links that expire after an hour.
-- Every admin action is a database function that checks the login is in `admins`. The page itself holds no extra power.
+- Every admin action is a database function that checks the login is in `admins` and passed the authenticator code. The page itself holds no extra power.
 
 ## What visitors can and can't do
 
-- **Can:** call `submit_creator(jsonb)`, which validates every field and writes both rows; call `handle_available(text)`; upload a JPG, PNG or WebP of up to 6 MB to `creator-uploads/pending/<uuid>.<ext>`.
+- **Can:** call `submit_creator(jsonb)`, which validates every field and writes both rows; call `handle_available(text)`; upload a JPG, PNG or WebP of up to 3 MB to `creator-uploads/pending/<uuid>.<ext>` (200 uploads per 10 minutes site-wide; unused ones are deleted after 24 hours).
 - **Can't:** read any table, list or download any upload, or overwrite or delete anything.
 - **Bots:** the form has a hidden field that real people never fill. Phase 2 adds Cloudflare Turnstile if spam appears.
 

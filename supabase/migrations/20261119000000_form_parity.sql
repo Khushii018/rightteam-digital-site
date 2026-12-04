@@ -4,6 +4,16 @@
 --   creators.niche_other          free text when the creator picks the "Other" niche
 --   creator_private.yt_insights_paths   up to 2 YouTube Studio analytics screenshots (private)
 -- Gender and content style already had columns; the form now sends them.
+--
+-- ALREADY APPLIED. Don't run this again: its submit_creator is an older, weaker version
+-- (no photo check, no rate limits, no spreadsheet-formula cleaning). The guard below stops
+-- the file when the hardening migration is already live.
+
+do $$ begin
+  if to_regprocedure('public._upload_ok(text)') is not null then
+    raise exception 'Stopped: 20261119100000_hardening.sql is already live, and this older file would weaken submit_creator. Nothing was changed.';
+  end if;
+end $$;
 
 alter table public.creators add column if not exists worked_with_brands boolean;
 alter table public.creators add column if not exists niche_other text check (char_length(niche_other) <= 60);

@@ -9,6 +9,7 @@
      POST /rest/v1/rpc/admin_ig_lookups      last Instagram check per handle
      POST /rest/v1/rpc/admin_set_handle      correct a handle the creator typed wrong
      POST /functions/v1/instagram            check handles on Instagram now (Meta API, reviewers only)
+     GET/POST/DELETE /auth/v1/user, /factors two-step sign-in (authenticator code) before anything loads
    The database checks that the login is in public.admins for every one of these; this
    page holds no extra power of its own. */
 (() => {
@@ -77,9 +78,69 @@
 
   /* ---------------- sign in / out ---------------- */
   function showLogin(msg = "") {
-    $("#shell").hidden = true; $("#who").hidden = true; $("#login").hidden = false;
+    $("#shell").hidden = true; $("#who").hidden = true; $("#mfa").hidden = true; $("#login").hidden = false;
     $("#loginError").textContent = msg;
   }
+
+  /* ---------------- second step: authenticator code (Supabase Auth MFA, TOTP) ----------------
+     Reviewers see phone numbers and birth dates, so a password alone isn't enough: the
+     database's is_admin() only says yes to a session that passed a code ("aal2").
+     First time: the page sets up an authenticator (QR code), then asks for its code. */
+  const aal = (t) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal || "aal1"; } catch (e) { return "aal1"; } };
+  async function authApi(method, path, body) {
+    const r = await fetch(`${API}/auth/v1/${path}`, { method, headers: await headers(body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.msg || d.message || d.error_description || `Request failed (${r.status})`);
+    return d;
+  }
+  let factor = null;
+  async function showMfa() {
+    $("#login").hidden = true; $("#shell").hidden = true; $("#who").hidden = true;
+    $("#mfaError").textContent = "";
+    const user = await authApi("GET", "user");
+    const totp = (user.factors || []).filter((f) => f.factor_type === "totp");
+    const ready = totp.find((f) => f.status === "verified");
+    // a setup that was started but never finished can't be used; clear it so a fresh QR code works
+    for (const f of totp) if (f.status !== "verified") await authApi("DELETE", `factors/${f.id}`).catch(() => {});
+    if (ready) {
+      factor = ready.id;
+      $("#mfaSetup").hidden = true;
+      $("#mfaTitle").textContent = "Enter your sign-in code";
+      $("#mfaText").textContent = "Open your authenticator app and type the 6-digit code for Right Team.";
+    } else {
+      const f = await authApi("POST", "factors", { factor_type: "totp", friendly_name: `Right Team review ${Date.now()}` });
+      factor = f.id;
+      $("#mfaQr").src = (f.totp && f.totp.qr_code) || "";
+      $("#mfaSecret").textContent = (f.totp && f.totp.secret) || "";
+      $("#mfaSetup").hidden = false;
+      $("#mfaTitle").textContent = "Set up two-step sign-in";
+      $("#mfaText").textContent = "The review page shows creators' phone numbers and birth dates, so it needs a second step. Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password …), then type the 6-digit code it shows. You'll need the app each time you sign in.";
+    }
+    $("#mfa").hidden = false;
+    $("#mfaForm").code.value = "";
+    $("#mfaForm").code.focus();
+  }
+  $("#mfaForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, btn = $("button[type=submit]", f), code = f.code.value.replace(/\D/g, "");
+    $("#mfaError").textContent = "";
+    if (code.length !== 6) { $("#mfaError").textContent = "Type the 6-digit code from your authenticator app."; return; }
+    btn.disabled = true; btn.textContent = "Checking…";
+    try {
+      const ch = await authApi("POST", `factors/${factor}/challenge`, {});
+      const d = await authApi("POST", `factors/${factor}/verify`, { challenge_id: ch.id, code });
+      saveSession({ ...fromAuth(d), email: session.email });
+      $("#mfa").hidden = true;
+      $("#mfaSetup").hidden = true; $("#mfaQr").removeAttribute("src"); $("#mfaSecret").textContent = "";
+      await start();
+    } catch (err) {
+      if (err.message === "signed-out") return;
+      $("#mfaError").textContent = /invalid|expired|code/i.test(err.message)
+        ? "That code didn't work. Use the newest code, and check your phone's clock is set automatically."
+        : err.message;
+    } finally { btn.disabled = false; btn.textContent = "Verify"; }
+  });
+  $("#mfaCancel").addEventListener("click", () => $("#signOut").click());
   $("#loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.currentTarget, btn = $("button", f);
@@ -112,6 +173,11 @@
 
   async function start() {
     $("#login").hidden = true;
+    if (aal(session.access) !== "aal2") {
+      // a reviewer who hasn't passed the code yet; (null = older database without the check)
+      const need = await rpc("admin_mfa_needed").catch((e) => { if (e.message === "signed-out") throw e; return null; });
+      if (need === true) { await showMfa(); return; }
+    }
     if (!(await rpc("is_admin"))) { saveSession(null); showLogin("This account isn't on the review team. Ask the admin to add it."); return; }
     $("#whoEmail").textContent = session.email || "";
     $("#who").hidden = false; $("#shell").hidden = false;
