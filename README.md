@@ -153,9 +153,10 @@ creator ─► /join ─► Supabase (Postgres + private uploads) ◄─ /admin 
 | `20261119100000_hardening.sql` | Abuse protection (see above) | ✅ |
 | `20261123000000_require_dob_rates.sql` | Website registrations must include a date of birth and at least one rate | ⏳ run it |
 | `20261127000000_publish_creators.sql` | Reviewer logins (`admins`), `admin_*` functions, public `creator-photos` bucket, `public_creators()` | ✅ 2026-11-27 |
-| `20261202000000_instagram_check.sql` | Instagram check: `ig_lookups`, `public_ig_counts()`, `admin_set_handle()` … (with the `instagram` Edge Function, see `docs/INSTAGRAM_CHECK.md`) | ⏳ run it |
-| `20261204000000_security_fixes.sql` | Two-step sign-in for reviewers (`is_admin()` needs the authenticator code), `stale_pending_uploads()` for the `cleanup-uploads` Edge Function ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes)) | ⏳ run it |
-| `20261205000000_observability.sql` | Feature flags (`feature_flags`, `client_config()`), event log (`events`, `log_events()`), quality score and **Form health** on `/admin` ([how](docs/ONBOARDING.md#feature-flags-logs-and-form-health)). Plan: `docs/PLATFORM_PLAN.md` | ⏳ run it |
+| `20261202000000_instagram_check.sql` | Instagram check: `ig_lookups`, `public_ig_counts()`, `admin_set_handle()` … (with the `instagram` Edge Function, see `docs/INSTAGRAM_CHECK.md`) | ✅ |
+| `20261204000000_security_fixes.sql` | Two-step sign-in for reviewers (`is_admin()` needs the authenticator code), `stale_pending_uploads()` for the `cleanup-uploads` Edge Function ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes)) | ✅ |
+| `20261205000000_observability.sql` | Feature flags (`feature_flags`, `client_config()`), event log (`events`, `log_events()`), quality score and **Form health** on `/admin` ([how](docs/ONBOARDING.md#feature-flags-logs-and-form-health)). Plan: `docs/PLATFORM_PLAN.md` | ✅ |
+| `20261208000000_short_form.sql` | **Short join form**: `join_creator()` (one screen, Instagram fills name, followers, photo, bio, best posts), `add_creator_details()` (optional details on the thank-you screen, 2-hour one-time secret), rate bands, `ig_verified`, engagement and top posts in `ig_lookups` ([how](docs/ONBOARDING.md#short-join-form-one-screen-december-2026)) | ⏳ run it, then redeploy `instagram` |
 
 > ⚠️ Don't re-run an **older** file after a newer one. `creator_onboarding.sql` and `form_parity.sql` hold older registration functions that would undo the hardening; both now stop with "Stopped: … already live" if you try. `publish_creators.sql` leaves the two-step `is_admin()` alone. To change a function, write a **new** migration with a later date.
 >
@@ -217,8 +218,8 @@ python -c "import re,hashlib,base64;s=open('index.html',encoding='utf-8').read()
 ## Still to do
 
 - [ ] Run `20261123000000_require_dob_rates.sql`
-- [ ] Instagram check: Meta app + token, run `20261202000000_instagram_check.sql`, deploy the `instagram` function (`docs/INSTAGRAM_CHECK.md`)
-- [ ] Phase 1 of `docs/PLATFORM_PLAN.md`: run `20261205000000_observability.sql` (after the security fixes)
+- [ ] Short join form: run `20261208000000_short_form.sql`, then redeploy the `instagram` function (Verify JWT off) ([how](docs/ONBOARDING.md#short-join-form-one-screen-december-2026))
+- [ ] Instagram Login (ownership check) for creators, planned for mid-December 2026
 - [ ] Security fixes: run `20261204000000_security_fixes.sql`, deploy `cleanup-uploads` and schedule it ([how](docs/ONBOARDING.md#housekeeping-delete-unused-uploads-once-about-5-minutes))
 - [ ] Real contact email, Instagram, LinkedIn and office hours in `content.js`; the phone number is hidden for now
 - [ ] Real presence-map locations (replace the `confirm: true` entries)

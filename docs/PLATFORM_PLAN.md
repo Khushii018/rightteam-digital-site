@@ -33,6 +33,12 @@ Rules that keep it secure and controlled:
 - Personal data (email, phone, DOB, gender, rates) stays in `creator_private`, is never logged, and is never returned by a public function.
 - Every risky feature has a kill switch in `feature_flags`, so we can turn it off without a deploy (and without a mobile release).
 
+## Update 2026-12-07: order changed by the team
+
+- **Phase 3 (short form) comes first**, without creator accounts: `20261208000000_short_form.sql`, the extended `instagram` function and the one-screen `/join`. Registration is invite-only by Instagram DM, on trust.
+- **Creator login will be Instagram Login** (was: email code), planned within about a week. It replaces Phase 2's email sign-in and is the ownership check the short form lacks. Earlier registrants are not claimed automatically; the team contacts them.
+- The short form's design: the form is blocked only when Instagram answers "not found"; if Instagram doesn't answer, the creator types name and followers and uploads a photo, and the profile is marked not verified. Rate is a range (6 bands), not exact numbers. Optional details are saved on the thank-you screen with a 2-hour one-time secret.
+
 ## Phases
 
 ### Phase 1: control and visibility (this change)
@@ -50,7 +56,7 @@ Rules that keep it secure and controlled:
 - Join form: sign in first (flag `join_requires_login`), so contact email is verified and drafts sync between web and app.
 - Turn on "Allow new users to sign up" only after Turnstile and the rate limits are live.
 
-### Phase 3: Instagram-first short form
+### Phase 3: Instagram-first short form (built 2026-12-07, see the update above)
 - Extend the Business Discovery call: biography, profile picture, website, and the last 12 posts (likes, comments, type, date).
 - Fill in automatically and hide: name, followers, bio, best posts (top 3 by engagement), posting frequency, average engagement. The creator confirms instead of typing.
 - Copy the profile picture into storage server-side as the photo option.

@@ -14,7 +14,7 @@ Creator ─► join.html ─► Supabase (Postgres + photo storage) ◄─ admin
 |---|---|
 | Renaming a column broke the import script | Columns belong to the database. The team edits values, never the structure. |
 | Photos were matched by the uploader's name in the Drive file name | The photo is uploaded with the registration itself. |
-| The same creator could register twice | Instagram handle is unique. The form warns before step 2. |
+| The same creator could register twice | Instagram handle is unique. The form warns as soon as the handle is typed. |
 | Contact details sat in the same sheet as everything else | Kept in a separate locked table, `creator_private`, that the website can never read. |
 | Nobody could tell what was new or approved | Every creator has a `status`. |
 
@@ -75,6 +75,29 @@ The join form uploads photos before the registration is sent, so abandoned forms
    ```
    To stop it: `select cron.unschedule('cleanup-uploads');`
 
+## Short join form (one screen, December 2026)
+
+`/join` asks for only what the team needs to get in touch: **Instagram handle, WhatsApp, state and city or town, up to 3 niches, a usual rate range for one reel, date of birth and consent.** Name, follower count, bio, profile picture and best posts come from Instagram. Everything else (email, languages, exact rates, YouTube, screenshots …) is optional, on the thank-you screen.
+
+**Set it up (in this order):**
+
+1. Run `supabase/migrations/20261208000000_short_form.sql` in the SQL Editor (after `20261205000000_observability.sql`; it stops with "Run … first. Nothing was changed." otherwise). The last line should show `join_ready`, `details_ready` true and `new_ig_columns` 3.
+2. Redeploy the **`instagram`** Edge Function with the new `supabase/functions/instagram/index.ts` (Edge Functions → instagram → Code → paste → Deploy). Keep **Verify JWT off**. Secrets stay the same: `META_ACCESS_TOKEN` (the never-expiring Page token), `META_IG_USER_ID` (`17841442680302870`), `IG_CRON_SECRET`. Put the token only in Supabase secrets, never in a file or a chat.
+3. Push the site. Until step 2 is done every lookup fails, so every creator gets the "Instagram isn't responding" path (they type their name and followers and upload a photo). It still works, just slower for them.
+
+**What the form does with the handle:**
+
+| Instagram says | The creator sees | Can they join? |
+|---|---|---|
+| Found | "Is this you?" with their picture, name and followers | Yes. Name, followers, bio, picture and top 3 posts are taken from Instagram, and the profile is marked **verified** |
+| Not found | One message for both causes: the handle is spelt differently, or it's a personal account (with how to switch for free) | **No.** The database refuses it too |
+| No answer (Meta down, our limit reached, lookups switched off with `join_ig_lookup`) | "Instagram isn't responding right now", then boxes for name, followers and a photo | Yes, marked **Not verified on Instagram** on `/admin` |
+| Already registered | "Message us on Instagram to update your profile" | No |
+
+**The thank-you screen** saves extra details with a one-time secret that only that browser tab holds, for 2 hours, and only while the profile is still waiting for review. Closing the tab ends it. To change anything later, the creator messages the team on Instagram.
+
+**Known gap until Instagram Login ships:** the form proves the handle exists, not that the person typing owns it. Anyone with the link could register someone else's handle. The team checks each profile before approving, and the WhatsApp number is the person to contact.
+
 ## Feature flags, logs and form health
 
 Run `supabase/migrations/20261205000000_observability.sql` once (after `20261204000000_security_fixes.sql`). The website and the mobile app read the same flags and write to the same log. The plan behind it is in `docs/PLATFORM_PLAN.md`.
@@ -84,7 +107,7 @@ Run `supabase/migrations/20261205000000_observability.sql` once (after `20261204
 | Flag | On means | Turn it off when |
 |---|---|---|
 | `join_open` | The join form accepts registrations | Spam wave, or the database is being changed. The form shows "paused" and keeps answers on the device |
-| `join_ig_lookup` | The form looks the handle up on Instagram | Meta is down or the token expired. The form asks for the follower count instead |
+| `join_ig_lookup` | The form looks the handle up on Instagram | Meta is down or the token expired. The form asks for name, follower count and a photo instead, and marks the profile "Not verified" |
 | `client_events` | Browsers and the app send events | The log grows too fast |
 | `join_requires_login`, `join_ig_autofill` | Phase 2 and 3 features | Off until those phases ship |
 

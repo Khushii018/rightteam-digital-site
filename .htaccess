@@ -65,7 +65,8 @@ ErrorDocument 404 /404.html
   # scripts in index.html, matched by their hash. If you edit either inline script, its
   # hash changes: recompute it (see README, "Security") or the browser will block it.
   # A new outside service (e.g. a form endpoint) must be added to connect-src.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-LgVEZyaMsv1LlMLiwYv0hFahMO85mvsuoDpwWbuqx40=' 'sha256-NVHNqcy04k406kcnxkbxSRfjQ7NKdTL8oEMW+aOdCBw=' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co; media-src 'self' https://*.supabase.co; connect-src 'self' https://*.supabase.co; frame-src https://www.instagram.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  # img-src allows Instagram's picture hosts for the "Is this you?" card on /join.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-LgVEZyaMsv1LlMLiwYv0hFahMO85mvsuoDpwWbuqx40=' 'sha256-NVHNqcy04k406kcnxkbxSRfjQ7NKdTL8oEMW+aOdCBw=' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://*.cdninstagram.com https://*.fbcdn.net; media-src 'self' https://*.supabase.co; connect-src 'self' https://*.supabase.co; frame-src https://www.instagram.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 
   # pages: always check for a fresh copy; scripts/styles carry ?v= so they can be cached
   <FilesMatch "\.html$">

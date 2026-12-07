@@ -1117,3 +1117,12 @@ body.has-tray .frame { padding-bottom: 96px; }
   .viewer[open] { animation: none; }
   .proof__shot img { transition: none; }
 }
+/* short join form (v48): one screen, then optional details on the thank-you screen */
+.join__ig .join__me-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #fff; }
+.join__manual { display: grid; gap: 18px; }
+.join-step__title--sub { font-size: clamp(1.15rem, 1.8vw, 1.4rem); margin-top: 8px; }
+.join-step__title--sub .join__lock { margin: 0; font-weight: 500; }
+.join__more-form { display: grid; gap: 18px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+.join__more-form .join-step__title { font-size: clamp(1.2rem, 2vw, 1.5rem); }
+.join__more-form > .small { margin: -8px 0 0; color: var(--muted); }
+@media (max-width: 560px) { .join__more-form { padding: 16px; } }

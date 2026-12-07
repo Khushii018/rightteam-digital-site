@@ -243,6 +243,7 @@
   const list = (a) => (a && a.length ? a.map(esc).join(", ") : "—");
   const fact = (k, v) => `<div class="rv-fact"><dt>${esc(k)}</dt><dd>${v || "—"}</dd></div>`;
   const RATE = { reel: "Reel", story: "Story", post: "Post", collab: "Collab post", yt_short: "YouTube Short", yt_long: "YouTube video" };
+  const BAND = { under_2k: "Under ₹2K", "2k_5k": "₹2K–5K", "5k_10k": "₹5K–10K", "10k_25k": "₹10K–25K", "25k_50k": "₹25K–50K", "50k_plus": "₹50K+" };
 
   /* ---------------- Instagram check (Meta API via the "instagram" Edge Function) ---------------- */
   function igBox(c) {
@@ -252,7 +253,20 @@
     const msg = !r ? `<p class="rv-muted">Not checked on Instagram yet.</p>`
       : r.status === "found" ? `<p class="rv-igbox rv-igbox--ok"><b>Found on Instagram:</b> ${esc(r.name || "@" + c.handle)}, ${esc(fmt(r.followers))} followers, ${esc(String(r.media_count ?? "?"))} posts. Checked ${esc(day(r.checked_at))}.${off ? ` <b>They said ${esc(fmt(said))}</b>, which is quite different.` : ""}</p>`
       : `<p class="rv-igbox rv-igbox--bad"><b>Not found on Instagram</b> (checked ${esc(day(r.checked_at))}). Either the handle is wrong, or it's a personal account, which the check can't see. Open the profile to tell which, and correct the handle below if it's wrong.</p>`;
-    return `${msg}
+    // short form (20261208000000_short_form.sql): the join form filled name, followers and photo from Instagram.
+    // ig_verified false + a rate band = they joined while Instagram was down and typed those themselves.
+    const typed = c.private && c.private.rate_band && !c.ig_verified
+      ? `<p class="rv-igbox rv-igbox--bad"><b>Not verified on Instagram.</b> Instagram was down when they joined, so they typed their name and follower count and uploaded the photo themselves. Check the profile before approving.</p>` : "";
+    const num = (v, d = 0) => (v == null ? "—" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: d }));
+    const tops = r && Array.isArray(r.top_posts) ? r.top_posts.filter((t) => t && safeUrl(t.url)) : [];
+    const more = r && r.status === "found" ? `<dl class="rv-facts">
+        ${r.bio ? fact("Instagram bio", esc(r.bio)) : ""}
+        ${fact("Engagement", r.engagement == null ? "" : `${esc(num(r.engagement, 2))}% <span class="rv-muted">(${esc(num(r.avg_likes))} likes + ${esc(num(r.avg_comments))} comments a post, last ${esc(String(r.media_count != null ? Math.min(12, r.media_count) : 12))} posts)</span>`)}
+        ${fact("Posts a week", r.posts_per_week == null ? "" : esc(num(r.posts_per_week, 1)))}
+        ${tops.length ? fact("Top posts", tops.map((t, i) => `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Post ${i + 1}</a> <span class="rv-muted">${esc(fmt(t.likes))} likes</span>`).join(" · ")) : ""}
+        ${safeUrl(r.website) ? fact("Website in bio", `<a href="${esc(r.website)}" target="_blank" rel="noopener noreferrer">${esc(r.website)}</a>`) : ""}
+      </dl>` : "";
+    return `${typed}${msg}${more}
       <form class="rv-handle" id="handleForm">
         <label>Handle <input name="handle" value="${esc(c.handle)}" autocapitalize="none" spellcheck="false" maxlength="200"></label>
         <button class="rv-btn" type="submit">Save handle</button>
@@ -484,6 +498,7 @@
           ${fact("WhatsApp", waNum ? `<a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener noreferrer">${esc(p.whatsapp || p.phone)}</a>` : "")}
           ${fact("Age", a !== "" ? `${a}${a < 18 ? ' <b class="rv-flag">Under 18: guardian consent needed</b>' : ""}` : "")}
           ${fact("Gender", esc(p.gender))}
+          ${p.rate_band ? fact("Usual rate for a reel", esc(BAND[p.rate_band] || p.rate_band)) : ""}
           ${fact("Rates (₹)", Object.entries(p.rates || {}).map(([k, v]) => `${esc(RATE[k] || k)}: ${esc(v)}`).join("<br>"))}
           ${p.anything_else ? fact("Their note", esc(p.anything_else)) : ""}
           ${fact("Consent", p.consent_at ? `${esc(day(p.consent_at))} (${esc(p.consent_version || "")})` : "")}
